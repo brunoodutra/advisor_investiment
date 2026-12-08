@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js?v=20260828a';
 import { state } from './state.js?v=20260828a';
-import { fetchRecommendation, fetchTargetStop, fetchData, fetchCryptoData, fetchSpecificRecommendation, fetchSentimentAnalysis, fetchCryptoNews } from './api.js?v=20260828a';
+import { fetchRecommendation, fetchTargetStop, fetchData, fetchCryptoData, fetchSpecificRecommendation, fetchSentimentAnalysis, fetchCryptoNews } from './api.js?v=20261026p2';
 import { loadLightweightChart} from './chart.js?v=20261026rec';
 import { formatCurrency, formatLargeNumber, getIconUrls, setImageWithFallback } from './utils.js?v=20260828a';
 
@@ -21,6 +21,136 @@ function escapeHtml(value) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+const ADVISOR_DISPLAY_NAME = 'AI Advisor';
+const BOOK_CONTEXT = 'AI Advisor · você decide. Risco de ciclo, não ordem.';
+const BOOK_NOTE = 'Informativo — você decide. Não é recomendação de investimento.';
+const BOOK_TITLE = 'AI Advisor classifica cada ativo. Market Exit é risco de ciclo, não ordem. Informativo — você decide. Não é recomendação de investimento.';
+const REC_KIND_ORDER = ['buy', 'sell', 'hold'];
+const REC_VERB = { buy: 'COMPRAR', sell: 'VENDER', hold: 'MANTER' };
+
+function recKind(raw) {
+    const n = String(raw || '').trim().toLowerCase();
+    if (n === 'buy' || n === 'compra' || n === 'comprar') return 'buy';
+    if (n === 'sell' || n === 'venda' || n === 'vender') return 'sell';
+    if (n === 'hold' || n === 'manter' || n === 'neutral' || n === 'neutro') return 'hold';
+    return null;
+}
+
+function recVerbLabel(kind) {
+    return REC_VERB[kind] || '—';
+}
+
+function recBadgeClass(kind) {
+    if (kind === 'buy') return 'bg-green-600';
+    if (kind === 'sell') return 'bg-red-600';
+    return 'bg-gray-600';
+}
+
+function recBarColor(kind) {
+    if (kind === 'buy') return '#3fb950';
+    if (kind === 'sell') return '#f85149';
+    return '#8b949e';
+}
+
+function profileDisplayName(profile) {
+    if (profile === 'conservative') return 'Conservador';
+    if (profile === 'aggressive') return 'Agressivo';
+    return 'Moderado';
+}
+
+function formatConfidencePct(percentage) {
+    const n = Number(percentage);
+    if (!Number.isFinite(n)) return null;
+    const pct = n <= 1 ? n * 100 : n;
+    return Math.round(pct);
+}
+
+function formatPriceUsd(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return formatCurrency(n);
+}
+
+function expectedBookIds() {
+    return CONFIG.cryptos.filter(c => !isCryptoLocked(c.id)).map(c => c.id);
+}
+
+function resetBookSignals() {
+    state.bookSignals = {};
+    renderBookVerdict();
+}
+
+function recordBookSignal(cryptoId, kind) {
+    if (!state.bookSignals) state.bookSignals = {};
+    state.bookSignals[cryptoId] = kind;
+    renderBookVerdict();
+}
+
+function recBadgeHtml(kind, extraClass = '') {
+    const verb = recVerbLabel(kind);
+    return `<span class="px-2 py-1 rounded text-xs font-bold ${recBadgeClass(kind)} ${extraClass}" aria-label="Recomendação IA: ${verb}">${verb}</span>`;
+}
+
+function recHonestyAttr() {
+    return `title="${escapeHtml(BOOK_NOTE)}"`;
+}
+
+function applyRecHonesty(el) {
+    if (!el) return;
+    el.title = BOOK_NOTE;
+}
+
+export function renderBookVerdict() {
+    const root = document.getElementById('book-verdict');
+    const headlineEl = document.getElementById('book-verdict-headline');
+    const contextEl = document.getElementById('book-verdict-context');
+    const noteEl = document.getElementById('book-verdict-note');
+    if (!root || !headlineEl) return;
+
+    const expected = expectedBookIds();
+    const signals = state.bookSignals || {};
+    const counts = { buy: 0, sell: 0, hold: 0 };
+    let known = 0;
+
+    expected.forEach((id) => {
+        const kind = signals[id];
+        if (kind === 'buy' || kind === 'sell' || kind === 'hold') {
+            counts[kind] += 1;
+            known += 1;
+        }
+    });
+
+    const pending = expected.some((id) => !(id in signals));
+    const missing = expected.filter((id) => id in signals && !REC_KIND_ORDER.includes(signals[id])).length;
+
+    let headline;
+    let status = 'ready';
+    if (expected.length === 0) {
+        headline = 'Livro: entre para ver a classificação';
+        status = 'empty';
+    } else if (known === 0 && pending) {
+        headline = 'Livro: carregando classificação…';
+        status = 'loading';
+    } else if (known === 0) {
+        headline = 'Livro: classificação indisponível';
+        status = 'empty';
+    } else {
+        const parts = REC_KIND_ORDER
+            .filter((kind) => counts[kind] > 0)
+            .map((kind) => `<span class="book-verdict__part book-verdict__part--${kind}">${counts[kind]} ${REC_VERB[kind]}</span>`);
+        headline = `Livro: ${parts.join(' · ')}`;
+        status = pending ? 'loading' : 'ready';
+    }
+
+    headlineEl.innerHTML = headline;
+    if (contextEl) contextEl.textContent = BOOK_CONTEXT;
+    if (noteEl) noteEl.textContent = BOOK_NOTE;
+    root.title = BOOK_TITLE;
+    root.dataset.status = status;
+    root.dataset.known = String(known);
+    root.dataset.missing = String(missing);
 }
 
 function getSentimentMeta(sentiment) {
@@ -122,13 +252,14 @@ export function renderCryptoCards(cryptoData) {
     if (!container || !Array.isArray(cryptoData)) return;
 
     if (state.viewMode === 'list') {
-        if (tryPatchCryptoPrices(container, cryptoData)) return;
+        resetBookSignals();
         renderCryptoList(cryptoData);
         return;
     }
 
     if (tryPatchCryptoPrices(container, cryptoData)) return;
 
+    resetBookSignals();
     container.innerHTML = '';
 
     cryptoData.forEach(crypto => {
@@ -147,7 +278,7 @@ export function renderCryptoCards(cryptoData) {
         const recommendationBlock = locked
             ? `<div class="mt-4 text-sm text-gray-300">Faça login/cadastro para ver recomendação, target e stop.</div>`
             : `
-                <div class="mt-4" id="recommendation-${crypto.id}">
+                <div class="mt-4" id="recommendation-${crypto.id}" ${recHonestyAttr()}>
                     <div class="flex items-center space-x-2">
                         <span class="loading"></span>
                         <span class="text-sm text-gray-400">Carregando recomendação...</span>
@@ -237,9 +368,9 @@ export function renderCryptoList(cryptoData) {
                     <div class="crypto-col-price">Preço</div>
                     <div class="crypto-col-change">Variação 24h</div>
                     <div class="crypto-col-volume">Volume</div>
-                    <div class="crypto-col-target">Target</div>
-                    <div class="crypto-col-stop">Stop Loss</div>
-                    <div class="crypto-col-recommendation">Recomendação</div>
+                    <div class="crypto-col-target">Alvo</div>
+                    <div class="crypto-col-stop">Stop</div>
+                    <div class="crypto-col-recommendation">Recomendação IA</div>
                     <div class="crypto-col-sentiment">Sentimento</div>
                     <div class="crypto-col-actions">Ações</div>
                 </div>
@@ -304,7 +435,7 @@ function renderListInChunks(data, container) {
                 </div>
                 <div class="crypto-col-target"${locked ? '' : ` id="target-${crypto.id}"`}>--</div>
                 <div class="crypto-col-stop"${locked ? '' : ` id="stop-${crypto.id}"`}>--</div>
-                <div class="crypto-col-recommendation"${locked ? '' : ` id="rec-${crypto.id}"`}>${locked ? '<span class="text-gray-400">Login para ver</span>' : '<span class="loading-small"></span>'}</div>
+                <div class="crypto-col-recommendation"${locked ? '' : ` id="rec-${crypto.id}" ${recHonestyAttr()}`}>${locked ? '<span class="text-gray-400">Login para ver</span>' : '<span class="loading-small"></span>'}</div>
                 <div class="crypto-col-sentiment"${locked ? '' : ` id="sentiment-${crypto.id}"`}>${locked ? '<span class="text-gray-400">Login para ver</span>' : '<span class="loading-small"></span>'}</div>
                 <div class="crypto-col-actions">
                     <button class="btn-details">
@@ -396,36 +527,36 @@ export async function loadRecommendationForListOptimized(crypto) {
     }
     
     if (recommendation && recommendation.recommendation) {
-        const rec = recommendation.recommendation.toLowerCase();
-        const confidence = recommendation.percentage.toFixed(2) || 'N/A';
+        const kind = recKind(recommendation.recommendation);
+        const confidence = formatConfidencePct(recommendation.percentage);
         
         recElement.innerHTML = `
-            <span class="px-2 py-1 rounded text-xs font-bold ${
-                rec === 'buy' ? 'bg-green-600' : 
-                rec === 'sell' ? 'bg-red-600' : 
-                'bg-gray-600'
-            }">${rec.toUpperCase()}</span>
-            <div class="text-xs text-gray-400">${confidence * 100}%</div>
+            ${recBadgeHtml(kind)}
+            ${confidence != null ? `<div class="text-xs text-gray-400">${confidence}%</div>` : ''}
         `;
+        applyRecHonesty(recElement);
+        recordBookSignal(crypto.id, kind);
         
         // Load target/stop only for buy/sell recommendations
-        if (rec === 'buy' || rec === 'sell') {
-            const targetStop = await fetchTargetStop(config.symbol, rec);
+        if (kind === 'buy' || kind === 'sell') {
+            const targetStop = await fetchTargetStop(config.symbol, kind);
             if (targetStop) {
-                targetElement.textContent = `$${targetStop.target}`;
-                stopElement.textContent = `$${targetStop.stop_loss}`;
+                targetElement.textContent = formatPriceUsd(targetStop.target);
+                stopElement.textContent = formatPriceUsd(targetStop.stop_loss);
             } else {
-                targetElement.textContent = '--';
-                stopElement.textContent = '--';
+                targetElement.textContent = '—';
+                stopElement.textContent = '—';
             }
         } else {
-            targetElement.textContent = '--';
-            stopElement.textContent = '--';
+            targetElement.textContent = '—';
+            stopElement.textContent = '—';
         }
     } else {
-        recElement.innerHTML = '<span class="text-gray-400">--</span>';
-        targetElement.textContent = '--';
-        stopElement.textContent = '--';
+        recElement.innerHTML = '<span class="text-gray-400">—</span>';
+        applyRecHonesty(recElement);
+        targetElement.textContent = '—';
+        stopElement.textContent = '—';
+        recordBookSignal(crypto.id, null);
     }
 }
 
@@ -451,61 +582,56 @@ export async function loadRecommendationForCard(crypto) {
     }
     
     if (recommendation && recommendation.recommendation) {
-        const rec = recommendation.recommendation.toLowerCase();
-        const isAction = rec === 'buy' || rec === 'sell';
-        
-        const confidence = recommendation.percentage.toFixed(2)|| 'N/A' ; // Default to 70-100% if not available
+        const kind = recKind(recommendation.recommendation);
+        const isAction = kind === 'buy' || kind === 'sell';
+        const confidence = formatConfidencePct(recommendation.percentage);
 
         let content = `
             <div class="flex items-center justify-between">
-                <span class="text-sm font-medium">Recomendação:</span>
-                <span class="px-2 py-1 rounded text-xs font-bold ${
-                    rec === 'buy' ? 'bg-green-600' : 
-                    rec === 'sell' ? 'bg-red-600' : 
-                    'bg-gray-600'
-                }">${rec.toUpperCase()}</span>
+                <span class="text-sm font-medium">Recomendação IA</span>
+                ${recBadgeHtml(kind)}
             </div>
             <div class="confidence-container mt-1 w-full">
-                <div class="confidence-progress-bar" style="width: ${confidence * 100}%; background-color: ${
-                    rec === 'buy' ? '#10b981' : 
-                    rec === 'sell' ? '#ef4444' : 
-                    '#6b7280'
-                };"></div>
+                <div class="confidence-progress-bar" style="width: ${confidence != null ? confidence : 0}%; background-color: ${recBarColor(kind)};"></div>
             </div>
-            <div class="text-xs text-right">Confiança: ${confidence * 100}%</div>
+            ${confidence != null ? `<div class="text-xs text-right">Confiança: ${confidence}%</div>` : ''}
         `;
         
         if (isAction) {
-            const targetStop = await fetchTargetStop(config.symbol, rec);
+            const targetStop = await fetchTargetStop(config.symbol, kind);
             if (targetStop) {
                 content += `
-                    <div class="target-stop-card ${rec === 'sell' ? 'sell' : ''} mt-2">
+                    <div class="target-stop-card ${kind === 'sell' ? 'sell' : ''} mt-2">
                         <div class="flex justify-between text-sm">
                             <div>
-                                <div class="font-medium">Target:</div>
-                                <div class="text-lg font-bold">$${targetStop.target}</div>
+                                <div class="font-medium">Alvo</div>
+                                <div class="text-lg font-bold">${formatPriceUsd(targetStop.target)}</div>
                             </div>
                             <div class="text-right">
-                                <div class="font-medium">Stop Loss:</div>
-                                <div class="text-lg font-bold">$${targetStop.stop_loss}</div>
+                                <div class="font-medium">Stop</div>
+                                <div class="text-lg font-bold">${formatPriceUsd(targetStop.stop_loss)}</div>
                             </div>
                         </div>
                         <div class="text-xs opacity-75 mt-2">
-                            Perfil: ${state.settings.profile} | Modelo: ${state.settings.model}
+                            Perfil: ${profileDisplayName(state.settings.profile)} · ${ADVISOR_DISPLAY_NAME}
                         </div>
                     </div>
                 `;
             }
         }
-        
+
         container.innerHTML = content;
+        applyRecHonesty(container);
+        recordBookSignal(crypto.id, kind);
     } else {
         container.innerHTML = `
             <div class="flex items-center justify-between">
-                <span class="text-sm font-medium">Recomendação:</span>
-                <span class="px-2 py-1 rounded text-xs bg-gray-600">N/A</span>
+                <span class="text-sm font-medium">Recomendação IA</span>
+                <span class="px-2 py-1 rounded text-xs bg-gray-600">Indisponível</span>
             </div>
         `;
+        applyRecHonesty(container);
+        recordBookSignal(crypto.id, null);
     }
 }
 
@@ -685,60 +811,55 @@ export async function loadCryptoRecommendation(cryptoId) {
     const recommendation = await fetchRecommendation(config.symbol);
     
     if (recommendation && recommendation.recommendation) {
-        const rec = recommendation.recommendation.toLowerCase();
-        const isAction = rec === 'buy' || rec === 'sell';
-        
-        const confidence = recommendation.percentage.toFixed(2)|| 'N/A' ; // Default to 70-100% if not available
+        const kind = recKind(recommendation.recommendation);
+        const isAction = kind === 'buy' || kind === 'sell';
+        const confidence = formatConfidencePct(recommendation.percentage);
 
         let content = `
             <div class="flex items-center justify-between">
-                <span class="text-sm font-medium">Recomendação:</span>
-                <span class="px-2 py-1 rounded text-xs font-bold ${
-                    rec === 'buy' ? 'bg-green-600' : 
-                    rec === 'sell' ? 'bg-red-600' : 
-                    'bg-gray-600'
-                }">${rec.toUpperCase()}</span>
+                <span class="text-sm font-medium">Recomendação IA</span>
+                ${recBadgeHtml(kind)}
             </div>
-            <div class="confidence-container mt-1 w-full"">
-                <div class="confidence-progress-bar" style="width: ${confidence * 100}%; background-color: ${
-                    rec === 'buy' ? '#10b981' : 
-                    rec === 'sell' ? '#ef4444' : 
-                    '#6b7280'
-                };"></div>
+            <div class="confidence-container mt-1 w-full">
+                <div class="confidence-progress-bar" style="width: ${confidence != null ? confidence : 0}%; background-color: ${recBarColor(kind)};"></div>
             </div>
-            <div class="text-xs text-right">Confiança: ${confidence * 100}%</div>
+            ${confidence != null ? `<div class="text-xs text-right">Confiança: ${confidence}%</div>` : ''}
         `;
         
         if (isAction) {
-            const targetStop = await fetchTargetStop(config.symbol, rec);
+            const targetStop = await fetchTargetStop(config.symbol, kind);
             if (targetStop) {
                 content += `
-                    <div class="target-stop-card ${rec === 'sell' ? 'sell' : ''}">
+                    <div class="target-stop-card ${kind === 'sell' ? 'sell' : ''}">
                         <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <div class="text-sm opacity-75">Target Price</div>
-                                <div class="text-2xl font-bold">$${targetStop.target}</div>
+                                <div class="text-sm opacity-75">Alvo</div>
+                                <div class="text-2xl font-bold">${formatPriceUsd(targetStop.target)}</div>
                             </div>
                             <div>
-                                <div class="text-sm opacity-75">Stop Loss</div>
-                                <div class="text-2xl font-bold">$${targetStop.stop_loss}</div>
+                                <div class="text-sm opacity-75">Stop</div>
+                                <div class="text-2xl font-bold">${formatPriceUsd(targetStop.stop_loss)}</div>
                             </div>
                         </div>
                         <div class="text-xs opacity-75 mt-3">
-                            Baseado no perfil: ${state.settings.profile} | Modelo: ${state.settings.model}
+                            Perfil: ${profileDisplayName(state.settings.profile)} · ${ADVISOR_DISPLAY_NAME}
                         </div>
                     </div>
                 `;
             }
         }
-        
+
         container.innerHTML = content;
+        applyRecHonesty(container);
+        applyRecHonesty(document.getElementById('recommendation-card'));
     } else {
         container.innerHTML = `
             <div class="text-center py-4">
-                <span class="px-3 py-2 rounded text-sm bg-gray-600">Recomendação não disponível</span>
+                <span class="px-3 py-2 rounded text-sm bg-gray-600">Recomendação indisponível</span>
             </div>
         `;
+        applyRecHonesty(container);
+        applyRecHonesty(document.getElementById('recommendation-card'));
     }
 }
 

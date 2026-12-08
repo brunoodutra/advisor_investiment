@@ -1,8 +1,8 @@
 import { CONFIG } from './config.js?v=20260828a';
 import { state } from './state.js?v=20260828a';
-import { calculateMarketExitScore } from './marketExit.js?v=20260828a';
+import { calculateMarketExitScore } from './marketExit.js?v=20261026p2';
 import { formatLargeNumber, formatCurrency } from './utils.js?v=20260828a';
-import { updateGauge, updateMarketExitCard, renderCryptoCards } from './ui.js?v=20260905hard';
+import { updateGauge, updateMarketExitCard, renderCryptoCards } from './ui.js?v=20261026p3';
 
 export function tradeBotAuthHeaders(extra = {}) {
     const headers = { Accept: 'application/json', ...extra };
@@ -11,14 +11,22 @@ export function tradeBotAuthHeaders(extra = {}) {
     return headers;
 }
 
+const fetchInflight = new Map();
+
+function setKpiText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+}
+
 /**
- * Fetches data from a URL with caching mechanism.
- * @param {string} url The URL to fetch data from.
+ * Fetches data from a URL with caching, in-flight dedupe, and a hard timeout.
+ * @param {string|string[]} url The URL (or fallback list) to fetch data from.
  * @param {string|null} cacheKey The key to use for caching the data.
  * @param {number} cacheDuration The duration in milliseconds to cache the data.
+ * @param {{ timeoutMs?: number }} [options]
  * @returns {Promise<any|null>} A promise that resolves to the fetched data or null if an error occurs.
  */
-export async function fetchData(url, cacheKey = null, cacheDuration = 3000) {
+export async function fetchData(url, cacheKey = null, cacheDuration = 3000, options = {}) {
     if (cacheKey && state.cache[cacheKey]) {
         const cached = state.cache[cacheKey];
         if (Date.now() - cached.timestamp < cacheDuration) {
@@ -26,32 +34,49 @@ export async function fetchData(url, cacheKey = null, cacheDuration = 3000) {
         }
     }
 
-    const urls = Array.isArray(url) ? url : [url];
-    for (const u of urls) {
-        try {
-            const response = await fetch(u, {
-                method: 'GET',
-                headers: {
-                    'Accept': 'application/json',
-                    'User-Agent': 'CryptoDash-Pro/1.0'
-                }
-            });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const data = await response.json();
-            
-            if (cacheKey) {
-                state.cache[cacheKey] = {
-                    data: data,
-                    timestamp: Date.now()
-                };
-            }
-            
-            return data;
-        } catch (error) {
-            console.error('Fetch error:', error);
-        }
+    if (cacheKey && fetchInflight.has(cacheKey)) {
+        return fetchInflight.get(cacheKey);
     }
-    return null;
+
+    const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : 12000;
+
+    const run = (async () => {
+        const urls = Array.isArray(url) ? url : [url];
+        for (const u of urls) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const response = await fetch(u, {
+                    method: 'GET',
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+
+                if (cacheKey) {
+                    state.cache[cacheKey] = {
+                        data: data,
+                        timestamp: Date.now()
+                    };
+                }
+
+                return data;
+            } catch (error) {
+                console.error('Fetch error:', error);
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+        return null;
+    })();
+
+    if (cacheKey) fetchInflight.set(cacheKey, run);
+    try {
+        return await run;
+    } finally {
+        if (cacheKey) fetchInflight.delete(cacheKey);
+    }
 }
 
 /**
@@ -63,7 +88,8 @@ export async function fetchGlobalData() {
         const data = await fetchData(
             `${CONFIG.apis.coingecko}/global`,
             'global_data',
-            CONFIG.updateIntervals.global
+            CONFIG.updateIntervals.global,
+            { timeoutMs: 8000 }
         );
 
         if (data && data.data) {
@@ -78,10 +104,14 @@ export async function fetchGlobalData() {
             if (domEl) domEl.textContent = btcDominanceValue + '%';
             state.btcDominance = btcDominanceValue;
             if (domBar) domBar.style.width = btcDominanceValue + '%';
+            return;
         }
     } catch (error) {
         console.warn('[fetchGlobalData] Indisponível:', error?.message || error);
     }
+    setKpiText('global-market-cap', '—');
+    setKpiText('global-volume', '—');
+    setKpiText('btc-dominance', '—');
 }
 
 /**
@@ -92,7 +122,8 @@ export async function fetchFearGreedIndex() {
         const data = await fetchData(
             CONFIG.apis.fearGreed,
             'fear_greed',
-            CONFIG.updateIntervals.fearGreed
+            CONFIG.updateIntervals.fearGreed,
+            { timeoutMs: 8000 }
         );
 
         if (data && data.data && data.data[0]) {
@@ -108,10 +139,14 @@ export async function fetchFearGreedIndex() {
             if (valEl) valEl.textContent = value;
 
             try { updateGauge(value); } catch (e) { /* noop */ }
+            return;
         }
     } catch (error) {
         console.warn('[fetchFearGreedIndex] Indisponível:', error?.message || error);
     }
+    setKpiText('fear-greed-value', '—');
+    setKpiText('fear-greed-number', '—');
+    setKpiText('fear-greed-label', 'Indisponível');
 }
 
 /**
@@ -120,9 +155,13 @@ export async function fetchFearGreedIndex() {
  * Usa Promise.allSettled + fallback individual por cripto.
  */
 let cryptoFetchInFlight = false;
+let cryptoFetchQueued = false;
 
 export async function fetchCryptoData() {
-    if (cryptoFetchInFlight) return;
+    if (cryptoFetchInFlight) {
+        cryptoFetchQueued = true;
+        return;
+    }
     cryptoFetchInFlight = true;
     const cryptos = CONFIG.cryptos;
     const binanceBases = [
@@ -133,41 +172,18 @@ export async function fetchCryptoData() {
     const promises = cryptos.map(async (crypto) => {
         try {
             const urls = binanceBases.map(base => `${base}/ticker/24hr?symbol=${crypto.binanceSymbol}`);
-            const data = await fetchData(urls, crypto.symbol, CONFIG.updateIntervals.prices);
-
-            let current_price = parseFloat(data?.lastPrice ?? 0);
-            let price_change_percentage_24h = parseFloat(data?.priceChangePercent ?? 0);
-            let total_volume = parseFloat(data?.quoteVolume ?? 0);
-            let market_cap = 0;
-
-            if (!data) {
-                try {
-                    const cg = await fetchData(
-                        `${CONFIG.apis.coingecko}/coins/markets?vs_currency=usd&ids=${encodeURIComponent(crypto.id)}`,
-                        `cg_markets_${crypto.id}`,
-                        CONFIG.updateIntervals.prices
-                    );
-                    const row = Array.isArray(cg) ? cg[0] : null;
-                    if (row) {
-                        current_price = Number(row.current_price) || 0;
-                        price_change_percentage_24h = Number(row.price_change_percentage_24h) || 0;
-                        total_volume = Number(row.total_volume) || 0;
-                        market_cap = Number(row.market_cap) || 0;
-                    }
-                } catch (cgErr) {
-                    console.warn(`[fetchCryptoData] CoinGecko fallback falhou para ${crypto.symbol}:`, cgErr?.message || cgErr);
-                }
-            }
+            const data = await fetchData(urls, crypto.symbol, CONFIG.updateIntervals.prices, { timeoutMs: 8000 });
+            if (!data) return null;
 
             return {
                 id: crypto.id,
                 symbol: crypto.symbol,
                 name: crypto.name,
                 image: `https://raw.githubusercontent.com/Cryptofonts/cryptoicons/refs/heads/master/SVG/${crypto.symbol.toLowerCase()}.svg`,
-                current_price,
-                price_change_percentage_24h,
-                market_cap,
-                total_volume,
+                current_price: parseFloat(data.lastPrice ?? 0),
+                price_change_percentage_24h: parseFloat(data.priceChangePercent ?? 0),
+                market_cap: 0,
+                total_volume: parseFloat(data.quoteVolume ?? 0),
                 color: crypto.color
             };
         } catch (err) {
@@ -187,6 +203,10 @@ export async function fetchCryptoData() {
         console.error('[fetchCryptoData] Erro geral (renderização):', error);
     } finally {
         cryptoFetchInFlight = false;
+        if (cryptoFetchQueued) {
+            cryptoFetchQueued = false;
+            fetchCryptoData();
+        }
     }
 }
 

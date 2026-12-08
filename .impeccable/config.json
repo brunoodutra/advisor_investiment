@@ -112,6 +112,24 @@
         ],
         "createdAt": "2026-10-11T18:38:35.641Z",
         "reason": "Landing uses the user-pinned Lovable signal-desk world. DESIGN.md is scoped to #trade-bot-page only."
+      },
+      {
+        "rule": "design-system-color",
+        "value": "rgba(16, 185, 129, 0.5)",
+        "files": [
+          "frontend/dashboard/api.js"
+        ],
+        "createdAt": "2026-10-26T20:06:54.260Z",
+        "reason": "Agent: pre-existing Binance candle up-color; DESIGN.md is #trade-bot-page only; P0 copy pass does not restyle charts"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "rgba(239, 68, 68, 0.5)",
+        "files": [
+          "frontend/dashboard/api.js"
+        ],
+        "createdAt": "2026-10-26T20:06:54.321Z",
+        "reason": "Agent: pre-existing Binance candle down-color; DESIGN.md is #trade-bot-page only; P0 copy pass does not restyle charts"
       }
     ]
   }

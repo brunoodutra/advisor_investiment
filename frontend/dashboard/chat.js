@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js?v=20260828a';
 import { state } from './state.js?v=20260828a';
-import { showNotification } from './ui.js?v=20260905hard';
-import { tradeBotAuthHeaders } from './api.js?v=20260828a';
+import { showNotification } from './ui.js?v=20261026p3';
+import { tradeBotAuthHeaders } from './api.js?v=20261026p2';
 
 const STORAGE_KEYS = {
     sessionId: 'cdp_ai_chat_session_id_v1',

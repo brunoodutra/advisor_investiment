@@ -1,5 +1,5 @@
-import { fetchTradeBotDashboard, fetchTradeBotConfig, saveTradeBotConfig, toggleTradeBotStatus, emergencyCloseTradeBot, closeTradeBotPosition, fetchCandlestickData } from './api.js?v=20260828a';
-import { showPage, showNotification } from './ui.js?v=20260905hard';
+import { fetchTradeBotDashboard, fetchTradeBotConfig, saveTradeBotConfig, toggleTradeBotStatus, emergencyCloseTradeBot, closeTradeBotPosition, fetchCandlestickData } from './api.js?v=20261026p2';
+import { showPage, showNotification } from './ui.js?v=20261026p3';
 
 let cumulativeChart = null;
 let historyPnlChart = null;
@@ -75,11 +75,12 @@ function renderLineChart(canvasId, labels, values, color) {
         },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: {
                 legend: { display: false }
             },
             scales: {
-                x: { ticks: { color: theme.tick }, grid: { color: theme.grid } },
+                x: { ticks: { color: theme.tick, maxTicksLimit: 6 }, grid: { color: theme.grid } },
                 y: { ticks: { color: theme.tick }, grid: { color: theme.grid } }
             }
         }
@@ -95,11 +96,12 @@ function renderBarChart(canvasId, labels, datasets, stacked = false) {
         data: { labels, datasets },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: {
                 legend: { labels: { color: theme.legend } }
             },
             scales: {
-                x: { stacked, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+                x: { stacked, ticks: { color: theme.tick, maxTicksLimit: 8 }, grid: { color: theme.grid } },
                 y: { stacked, ticks: { color: theme.tick }, grid: { color: theme.grid } }
             }
         }
@@ -345,6 +347,19 @@ const _tbState = {
 function fmtUSD(v) { return formatCurrency(v); }
 function fmtPct(v) { return formatPercent(v); }
 function numSignClass(v) { const n = Number(v || 0); return n > 0 ? 'num-up' : n < 0 ? 'num-down' : 'num-flat'; }
+function localDayKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+function closedOnLocalDay(t, key = localDayKey()) {
+    const raw = t?.closed_at || t?.exit_at;
+    if (!raw) return false;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return false;
+    return localDayKey(d) === key;
+}
 function fmtDurationMs(ms) {
     if (!ms || ms <= 0) return '—';
     const s = Math.floor(ms / 1000);
@@ -481,16 +496,17 @@ function tradeExitSide(t) {
     if (side === 'sell') return 'buy';
     return '';
 }
-function tradeCycleHtml(t) {
+function tradeCycleHtml(t, opts = {}) {
     const entry = normalizePositionSide(t?.side) || 'buy';
     const exit = tradeExitSide(t) || (entry === 'buy' ? 'sell' : 'buy');
+    const hint = opts.hint === false ? '' : `<div class="tb-cycle__hint">fechado</div>`;
     return `
       <span class="tb-cycle" title="Entrada ${entry.toUpperCase()} → saída ${exit.toUpperCase()} (posição fechada)">
         <span class="tb-cycle__leg tb-cycle__leg--${entry}">${entry.toUpperCase()}</span>
         <span class="tb-cycle__arrow" aria-hidden="true">→</span>
         <span class="tb-cycle__leg tb-cycle__leg--${exit}">${exit.toUpperCase()}</span>
       </span>
-      <div class="tb-cycle__hint">fechado</div>
+      ${hint}
     `;
 }
 function downloadCSV(filename, rows) {
@@ -519,6 +535,7 @@ function initTabs() {
         tabPanels.forEach(p => p.classList.toggle('active', p.dataset.tbPanel === name));
         if (page) page.dataset.activeTab = name;
         if (focus) btn.focus();
+        resizeTbCharts();
     };
     tabBtns.forEach((btn, i) => {
         btn.addEventListener('click', () => activate(btn));
@@ -874,14 +891,14 @@ function renderOpenPositionsRich(positions = []) {
     const subEl = document.getElementById('tb-open-pnl-sub');
     if (subEl) subEl.textContent = `${positions.length} posiç${positions.length === 1 ? 'ão' : 'ões'} ativa${positions.length === 1 ? '' : 's'}`;
 
-    const emptyHtml = `<p class="text-gray-400 text-center py-8">${positions.length === 0 ? 'Nenhuma posição aberta.' : 'Nenhuma posição corresponde ao filtro.'}</p>`;
+    const emptyHtml = `<p class="tb-empty">${positions.length === 0 ? 'Sem exposição. Ao ligar o bot, cada par entra aqui com lado, entrada, atual e P&amp;L.' : 'Nenhuma posição corresponde ao filtro.'}</p>`;
     const tableHtml = !filtered.length ? emptyHtml : `
       <table class="tb-open-table">
         <thead><tr>
-          <th>Ativo</th><th>Lado</th><th>Entrada / Atual</th>
-          <th>Preço (48h)</th>
-          <th>Progresso SL → TP</th>
-          <th>P&amp;L</th><th>Aberto há</th><th></th>
+          <th>Ativo</th><th>Lado</th><th class="tb-col-entry">Entrada / Atual</th>
+          <th class="tb-col-spark">Preço (48h)</th>
+          <th class="tb-col-tpsl">Progresso SL → TP</th>
+          <th>P&amp;L</th><th class="tb-col-age">Aberto há</th><th></th>
         </tr></thead>
         <tbody>
           ${filtered.map(p => {
@@ -913,16 +930,16 @@ function renderOpenPositionsRich(positions = []) {
                     <i class="fas ${isShort ? 'fa-arrow-down' : 'fa-arrow-up'}"></i>
                     ${String(p.side || 'LONG').toUpperCase()}
                 </span></td>
-                <td>
+                <td class="tb-col-entry">
                   <div class="tabular-nums text-sm">
                     <div><span class="text-gray-400">Ent: </span>${fmtUSD(entry)}</div>
                     <div><span class="text-gray-400">Atu: </span><span class="${numSignClass(cur - entry)}">${fmtUSD(cur)}</span></div>
                   </div>
                 </td>
-                <td>
+                <td class="tb-col-spark">
                   <div class="tb-sparkline" data-spark-symbol="${escapeHtml(p.symbol || '')}"></div>
                 </td>
-                <td>
+                <td class="tb-col-tpsl">
                   <div class="tb-tpsl">
                     <span class="tb-tpsl-label sl">SL ${fmtUSD(sl)}</span>
                     <span class="tb-tpsl-label tp">TP ${fmtUSD(tp)}</span>
@@ -934,7 +951,7 @@ function renderOpenPositionsRich(positions = []) {
                   <div class="font-bold tabular-nums ${numSignClass(pnl)}">${fmtUSD(pnl)}</div>
                   <div class="text-xs tabular-nums ${numSignClass(pnlPct)}">${fmtPct(pnlPct)}</div>
                 </td>
-                <td class="text-sm text-gray-400 tabular-nums">${openDur}</td>
+                <td class="tb-col-age text-sm text-gray-400 tabular-nums">${openDur}</td>
                 <td class="text-right">
                   <div class="flex gap-1.5 justify-end">
                     <button class="tb-action-btn" data-action="detail" title="Detalhes"><i class="fas fa-eye"></i></button>
@@ -952,10 +969,10 @@ function renderOpenPositionsRich(positions = []) {
     if (container) container.innerHTML = tableHtml;
     if (tabContainer) tabContainer.innerHTML = tableHtml;
 
-    // Render sparklines após o DOM estar pronto
+    // Sparklines only in the expanded roster (main desk hides that column)
     destroySparklines();
     filtered.forEach(p => {
-        const el = document.querySelector(`.tb-sparkline[data-spark-symbol="${CSS.escape(p.symbol || '')}"]`);
+        const el = tabContainer?.querySelector(`.tb-sparkline[data-spark-symbol="${CSS.escape(p.symbol || '')}"]`);
         if (el) renderPositionSparkline(el, p);
     });
 
@@ -1028,7 +1045,7 @@ function renderOpenDetailPanel(pos) {
     const el = document.getElementById('tb-open-detail');
     const elTab = document.getElementById('tb-open-detail-tab');
     const html = !pos
-        ? `<p class="text-sm text-gray-400 text-center py-10">Selecione uma posição para ver o contexto completo, gráfico de entrada e situação do mercado no momento do trade.</p>`
+        ? `<p class="tb-empty">Selecione uma posição aberta para ver entrada, SL/TP e contexto.</p>`
         : (() => {
             const entry = Number(pos.entry_price || 0);
             const cur = Number(pos.current_price ?? pos.exit_price ?? entry);
@@ -1121,7 +1138,7 @@ function renderHistoryTable() {
     if (totalEl) totalEl.textContent = String(totalPages);
 
     if (!arr.length) {
-        container.innerHTML = `<p class="text-gray-400 text-center py-8">${_tbState.history.length ? 'Nenhum trade corresponde aos filtros.' : 'Histórico vazio.'}</p>`;
+        container.innerHTML = `<p class="tb-empty">${_tbState.history.length ? 'Nenhum trade corresponde aos filtros.' : 'Sem fills ainda. Trades fechados entram aqui com ciclo BUY→SELL, P&amp;L, motivo e duração.'}</p>`;
         return;
     }
 
@@ -1421,9 +1438,10 @@ function renderDrawdownChart(cumulative = []) {
         },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `Drawdown: ${Number(c.parsed.y||0).toFixed(2)}%` } } },
             scales: {
-                x: { ticks: { color: theme.tick }, grid: { color: theme.grid } },
+                x: { ticks: { color: theme.tick, maxTicksLimit: 6 }, grid: { color: theme.grid } },
                 y: { ticks: { color: theme.tick, callback: (v) => `${Number(v||0).toFixed(1)}%` }, grid: { color: theme.grid }, reverse: false }
             }
         }
@@ -1433,6 +1451,33 @@ function renderTradeBotChartsEnhanced(charts = {}) {
     renderTradeBotCharts(charts);
     const cumulative = charts.cumulative_pnl || charts.equity_curve || [];
     renderDrawdownChart(cumulative);
+    resizeTbCharts();
+}
+
+function resizeTbCharts() {
+    [cumulativeChart, historyPnlChart, dailyChart, symbolChart, reasonsChart, drawdownChart].forEach((chart) => {
+        try { chart?.resize(); } catch (_) { /* canvas may be hidden */ }
+    });
+}
+
+function initChartPanes() {
+    const buttons = Array.from(document.querySelectorAll('[data-tb-chart]'));
+    if (!buttons.length) return;
+    const activate = (btn) => {
+        const name = btn.dataset.tbChart;
+        buttons.forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        document.querySelectorAll('[data-tb-chart-pane]').forEach((pane) => {
+            pane.classList.toggle('is-on', pane.dataset.tbChartPane === name);
+        });
+        resizeTbCharts();
+    };
+    buttons.forEach((btn) => {
+        btn.addEventListener('click', () => activate(btn));
+    });
 }
 
 /* ---------- Summary enhanced (8 KPIs novos) ---------- */
@@ -1482,6 +1527,21 @@ function updateSummaryEnhanced(summary = {}, tradesClosed = []) {
         investedSub.textContent = Math.abs(exposure - investedUsd) > 0.005
             ? `${posLabel} · exposição ${fmtUSD(exposure)}`
             : `${posLabel} ativas`;
+    }
+
+    const todayKey = localDayKey();
+    const todayTrades = tradesClosed.filter((t) => closedOnLocalDay(t, todayKey));
+    const todayPnl = todayTrades.reduce((sum, t) => sum + Number(t.realized_pnl_usd ?? t.pnl_usd ?? 0), 0);
+    const todayEl = document.getElementById('tb-today-pnl');
+    if (todayEl) {
+        todayEl.textContent = fmtUSD(todayPnl);
+        todayEl.className = `tb-readout__value tabular-nums ${numSignClass(todayPnl)}`;
+    }
+    const todaySub = document.getElementById('tb-today-pnl-sub');
+    if (todaySub) {
+        todaySub.textContent = todayTrades.length
+            ? `${todayTrades.length} fechamento${todayTrades.length === 1 ? '' : 's'} hoje`
+            : 'nenhum fechamento hoje';
     }
 }
 
@@ -1647,25 +1707,28 @@ function renderRecentTrades(closed = []) {
     const recent = closed.slice(0, 8);
     if (countEl) countEl.textContent = String(recent.length);
     if (!recent.length) {
-        container.innerHTML = `<p class="tb-empty">Trades fechados recentes aparecem aqui.</p>`;
+        container.innerHTML = `<p class="tb-empty">Sem fechamentos ainda. Cada ciclo BUY→SELL aparece aqui com motivo, lucro ou prejuízo em número e cor.</p>`;
         return;
     }
     container.innerHTML = recent.map(t => {
         const pnl = Number(t.realized_pnl_usd ?? t.pnl_usd ?? 0);
         const pnlPct = Number(t.realized_pnl_percent ?? t.pnl_percent ?? 0);
         const outcome = tradeOutcome(t);
+        const outcomeLabel = outcome === 'win' ? 'Lucro' : outcome === 'loss' ? 'Prejuízo' : 'Empate';
         return `
           <div class="tb-recent__item" data-id="${escapeHtml(t.id || '')}">
             <div>
-              <div class="tb-recent__sym">${escapeHtml(t.symbol || '—')}</div>
-              <div class="tb-recent__meta">${toLocalDateTime(t.closed_at || t.exit_at).split(' ')[0]}</div>
-            </div>
-            <div>
+              <div class="tb-recent__top">
+                <span class="tb-recent__sym">${escapeHtml(t.symbol || '—')}</span>
+                ${tradeCycleHtml(t, { hint: false })}
+              </div>
               <div class="tb-recent__reason">${escapeHtml(fmtCloseReason(t.exit_reason || t.close_reason))}</div>
+              <div class="tb-recent__meta">${toLocalDateTime(t.closed_at || t.exit_at)}</div>
             </div>
             <div class="tb-recent__pnl ${numSignClass(pnl)}">
               <div>${fmtUSD(pnl)}</div>
               <div class="tb-recent__pnl-pct ${numSignClass(pnlPct)}">${fmtPct(pnlPct)}</div>
+              <div class="tb-recent__outcome">${outcomeLabel}</div>
             </div>
           </div>
         `;
@@ -1702,6 +1765,7 @@ function initTradeBotUI() {
     if (_tbUiInitialized) return;
     _tbUiInitialized = true;
     initTabs();
+    initChartPanes();
     initMasterToggle();
     initModal();
     initBotConfigModal();

@@ -15,9 +15,9 @@ THESIS: The Trade Bot is an operator desk — open positions and last closed cyc
 
 OWN-WORLD: CryptoDash night ground (`#0d1117` / `#161b22`), ink white, muted `#8b949e`, green/red only for P&L and BUY/SELL legs, amber for caution/status. Sora for UI, IBM Plex Mono for money and times. Flat panels, 1px hairlines, no glass, no bevelled bezels, no mushroom e-stop costume.
 
-STORY: In one glance he sees what is open, what just closed (BUY→SELL + reason + P&L), and whether the bot is live — then he can pause, kill, or dig into full history.
+STORY: In one glance he sees what is open, what just closed (BUY→SELL + reason + P&L), whether he is up or down today, and an equity/drawdown/daily chart — then he can pause, kill, or dig into full history.
 
-FIRST VIEWPORT: Slim status bar (back, name+status, RUN/STOP/ESTOP/config). Compact KPI strip. Split desk: left = open positions roster; right = last closes feed + equity spark.
+FIRST VIEWPORT: Slim status bar (back, name+status, PAPER/REAL, RUN/STOP/ESTOP/config as chrome). Four lead KPIs (open P&L, invested, realized, today). Split desk: left = open positions roster; right = last closes feed + Equity/Drawdown/P&L diário switch.
 
 FORM: Operator desk / trading blotter; kind redesign replacing Industrial HMI.
 

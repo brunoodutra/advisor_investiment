@@ -1,23 +1,57 @@
 import { CONFIG } from './config.js?v=20260828a';
 import { state } from './state.js?v=20260828a';
 import { normalizeUpdateIntervalMs } from './utils.js?v=20260828a';
-import { fetchCryptoData, fetchFearGreedIndex, fetchGlobalData, fetchMarketExitData } from './api.js?v=20260828a';
-import { renderCryptoCards, showPage, toggleTheme, toggleViewMode, preloadRecommendations, showCryptoDetail, showNotification } from './ui.js?v=20261026rec';
+import { fetchCryptoData, fetchFearGreedIndex, fetchGlobalData, fetchMarketExitData } from './api.js?v=20261026p2';
+import { renderCryptoCards, showPage, toggleTheme, toggleViewMode, preloadRecommendations, showCryptoDetail, showNotification, renderBookVerdict } from './ui.js?v=20261026p3';
 import { changeCrypto, changeTimeframe, home_dashboard, loadLightweightChart, openSettings, resetSettings, saveSettings, toggleRuler, showRulerInfo, clearRuler } from './chart.js?v=20261026rec';
-import { renderMarketExitCard, showMarketExitPage } from './marketExit.js?v=20260828a';
+import { renderMarketExitCard, showMarketExitPage } from './marketExit.js?v=20261026p2';
 import { toggleMAPanel, applyMASettings, clearAllMA, handlePeriodCheckboxChange, updateMAToggleButtonState, toggleMovingAverages, toggleFibonacci, toggleRSI, toggleMACD } from './indicatorControls.js?v=20260828a';
 import { initAuth, wireAuthUI, requireAuthThenNavigate } from './auth.js?v=20261011auth';
 import { loadUserSettings } from './userSettings.js?v=20260828a';
 import { refreshAlerts, wireAlertsUI } from './alerts.js?v=20260828a';
 import { initAIChat } from './chat.js?v=20260920trace';
-import { renderTradeBotCard, showTradeBotPage, loadTradeBotDashboardPage } from './tradeBotDashboard.js?v=20260918exit2';
+import { renderTradeBotCard, showTradeBotPage, loadTradeBotDashboardPage } from './tradeBotDashboard.js?v=20261028desk';
 
 let userSettingsSchemaNotified = false;
 
-// Initialization
-document.addEventListener('DOMContentLoaded', async function() {
-    // Load settings from storage
+document.addEventListener('DOMContentLoaded', function() {
     loadSettingsFromStorage();
+    bootDashboardSurfaces();
+    wireDashboardChrome();
+    void bootSessionLayer();
+});
+
+function bootDashboardSurfaces() {
+    renderBookVerdict();
+    renderMarketExitCardComponent();
+    renderTradeBotCardComponent();
+
+    fetchCryptoData();
+    fetchMarketExitData().then(() => {
+        const container = document.getElementById('market-exit-card-container');
+        if (container && state.marketExitData) renderMarketExitCard(container);
+    }).catch(() => {/* noop */});
+
+    if (typeof preloadRecommendations === 'function') {
+        try { preloadRecommendations(); } catch (e) { /* noop */ }
+    }
+
+    fetchGlobalData();
+    fetchFearGreedIndex();
+
+    setDataIntervals();
+    window.addEventListener('settings:changed', () => {
+        setDataIntervals();
+    });
+}
+
+async function bootSessionLayer() {
+    window.addEventListener('auth:changed', async () => {
+        await hydrateSettingsFromUser();
+        await refreshAlerts();
+        updateDemoLockUI();
+        fetchCryptoData();
+    });
 
     await initAuth();
     wireAuthUI();
@@ -27,52 +61,16 @@ document.addEventListener('DOMContentLoaded', async function() {
     await refreshAlerts();
     wireAlertsUI();
     initAIChat();
-    window.addEventListener('auth:changed', async () => {
-        await hydrateSettingsFromUser();
-        await refreshAlerts();
-        updateDemoLockUI();
-        fetchCryptoData();
-    });
-    
-    // Initialize data fetching
-    fetchGlobalData();
-    fetchFearGreedIndex();
-    fetchCryptoData();
+}
 
-    // Render skeleton de loading imediatamente (sem disparar requests)
-    renderMarketExitCardComponent();
-    renderTradeBotCardComponent();
-
-    // Market Exit: busca e atualiza UI em cadeia. Quando termina, popula state.marketExitData
-    // e o próximo render (por interval) só usa cache. Evita dupla chamada no init.
-    fetchMarketExitData().then(() => {
-        const container = document.getElementById('market-exit-card-container');
-        if (container && state.marketExitData) renderMarketExitCard(container);
-    }).catch(() => {/* noop */});
-
-    // Pre-load recommendations in background for better performance
-    setTimeout(() => {
-        if (typeof preloadRecommendations === 'function') {
-            try { preloadRecommendations(); } catch (e) { /* noop */ }
-        }
-    }, 2000);
-    
-    // Set up intervals for data updates
-    setDataIntervals();
-
-    window.addEventListener('settings:changed', () => {
-        setDataIntervals();
-    });
-    
-    // Set default active timeframe button
+function wireDashboardChrome() {
     const defaultTimeframeBtn = document.querySelector(`[data-timeframe="${state.settings.timeframe}"]`);
     if (defaultTimeframeBtn) {
         defaultTimeframeBtn.classList.add('active');
     }
-    
+
     console.log('Dashboard initialized with settings:', state.settings);
-    
-    // Make functions globally available for HTML onclick handlers
+
 window.changeCrypto = changeCrypto;
 window.changeTimeframe = changeTimeframe;
 window.home_dashboard = home_dashboard;
@@ -140,7 +138,7 @@ console.log('🔧 Functions available globally:', {
     document.getElementById('reset-settings-btn').addEventListener('click', () => resetSettings());
 
     initMobileNav();
-});
+}
 
 /* ==========================================================
    Mobile Nav — Drawer Toggle + Espelhamento de Eventos

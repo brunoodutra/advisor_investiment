@@ -6,7 +6,7 @@
 
 import { CONFIG } from './config.js?v=20260828a';
 import { state } from './state.js?v=20260828a';
-import { fetchData } from './api.js?v=20260828a';
+import { fetchData } from './api.js?v=20261026p2';
 import { formatLargeNumber, formatCurrency } from './utils.js?v=20260828a';
 
 function unavailableIndicator(description = 'Dados indisponíveis') {
@@ -152,20 +152,20 @@ export async function calculateMarketExitScore() {
             else if (downTrends > upTrends * 1.5) trend = 'down';
         }
         
-        // Gera recomendação baseada no score ajustado
+        // Gera leitura de ciclo — contexto de risco, não ordem por ativo
         let recommendation;
         if (adjustedScore >= 85) {
-            recommendation = 'VENDA FORTE - Múltiplos indicadores sugerem topo de mercado';
+            recommendation = 'Leitura de ciclo: venda forte';
         } else if (adjustedScore >= 70) {
-            recommendation = 'VENDA - Considere reduzir posições';
+            recommendation = 'Leitura de ciclo: venda';
         } else if (adjustedScore >= 55) {
-            recommendation = 'CAUTELA - Monitore indicadores de perto';
+            recommendation = 'Leitura de ciclo: cautela';
         } else if (adjustedScore >= 40) {
-            recommendation = 'NEUTRO - Mantenha posições atuais';
+            recommendation = 'Leitura de ciclo: neutro';
         } else if (adjustedScore >= 25) {
-            recommendation = 'ACUMULAÇÃO - Considere aumentar posições';
+            recommendation = 'Leitura de ciclo: acumulação';
         } else {
-            recommendation = 'COMPRA FORTE - Oportunidade de acumulação';
+            recommendation = 'Leitura de ciclo: compra forte';
         }
         
             console.log(`Market Exit Score calculado: ${adjustedScore} (${validIndicators}/${Object.keys(indicators).length} indicadores válidos)`);
@@ -190,7 +190,7 @@ export async function calculateMarketExitScore() {
                 score: 50,
                 riskLevel: getRiskLevel(50),
                 trend: 'neutral',
-                recommendation: 'DADOS INDISPONÍVEIS - Aguarde atualização',
+                recommendation: 'Leitura de ciclo indisponível',
                 indicators: {},
                 validIndicators: 0,
                 totalIndicators: 8,
@@ -269,8 +269,8 @@ async function fetchBitcoinDominance() {
         // Fallback to API call if not in state
         const data = await fetchData(
             `${CONFIG.apis.coingecko}/global`,
-            'bitcoin_dominance',
-            300000
+            'global_data',
+            CONFIG.updateIntervals.global
         );
 
         if (data?.data?.market_cap_percentage?.btc) {
@@ -365,8 +365,8 @@ async function fetchFearGreedExtended() {
     try {
         const data = await fetchData(
             CONFIG.apis.fearGreed,
-            'fear_greed_extended',
-            300000
+            'fear_greed',
+            CONFIG.updateIntervals.fearGreed
         );
 
         if (data?.data?.[0]) {
@@ -738,20 +738,18 @@ export function renderMarketExitCard(container) {
         if (!marketExitData) {
             // Renderiza estado de loading / sem dados
             container.innerHTML = `
-                <div class="crypto-card bg-gray-800/50 border-gray-600/30 border-2">
+                <div class="crypto-card market-exit-card bg-gray-800/50 border-gray-600/30 border-2" id="market-exit-card">
                     <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-lg font-bold text-white">Market Exit Indicator</h3>
-                        <span class="text-2xl">⏳</span>
+                        <h3 class="text-lg font-bold text-white">Market Exit</h3>
+                        <span class="text-sm" style="color:#8b949e;">ciclo</span>
                     </div>
                     <div class="text-center">
-                        <div class="text-xl font-bold text-gray-400 mb-2 animate-pulse">--/100</div>
-                        <div class="text-sm text-gray-500 mb-4">CARREGANDO...</div>
+                        <div class="text-xl font-bold text-gray-400 mb-2 animate-pulse market-exit-score">--/100</div>
+                        <div class="text-sm mb-4 market-exit-status" style="color:#8b949e;">Carregando risco de ciclo…</div>
                         <div class="w-full bg-gray-700 rounded-full h-3 mb-4">
                             <div class="bg-gray-500 h-3 rounded-full animate-pulse" style="width: 0%"></div>
                         </div>
-                        <div class="text-xs text-gray-500 text-center">
-                            Calculando indicadores de mercado...
-                        </div>
+                        <p class="market-exit-context">Contexto de mercado, não ordem por ativo.</p>
                     </div>
                 </div>
             `;
@@ -759,27 +757,23 @@ export function renderMarketExitCard(container) {
         }
 
         // Determina cor baseada no score
-        let colorClass, bgClass, textClass, emoji;
+        let colorClass, bgClass, textClass;
         if (marketExitData.score >= 80) {
             colorClass = 'text-red-400';
             bgClass = 'bg-red-900/20 border-red-500/30';
             textClass = 'text-red-300';
-            emoji = '🔴';
         } else if (marketExitData.score >= 60) {
             colorClass = 'text-orange-400';
             bgClass = 'bg-orange-900/20 border-orange-500/30';
             textClass = 'text-orange-300';
-            emoji = '🟠';
         } else if (marketExitData.score >= 40) {
             colorClass = 'text-yellow-400';
             bgClass = 'bg-yellow-900/20 border-yellow-500/30';
             textClass = 'text-yellow-300';
-            emoji = '🟡';
         } else {
             colorClass = 'text-green-400';
             bgClass = 'bg-green-900/20 border-green-500/30';
             textClass = 'text-green-300';
-            emoji = '🟢';
         }
         
         // Determina ícone de tendência
@@ -793,36 +787,35 @@ export function renderMarketExitCard(container) {
         }
         
         container.innerHTML = `
-            <div class="crypto-card ${bgClass} border-2 cursor-pointer hover:scale-105 transition-all duration-300" 
+            <div class="crypto-card market-exit-card ${bgClass} border-2 cursor-pointer" 
+                 id="market-exit-card"
                  onclick="showMarketExitPage()">
                 <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-lg font-bold text-white">Market Exit Indicator</h3>
-                    <span class="text-2xl">${emoji}</span>
+                    <h3 class="text-lg font-bold text-white">Market Exit</h3>
+                    <span class="text-sm ${textClass}">ciclo</span>
                 </div>
                 
                 <div class="text-center mb-4">
-                    <div class="text-3xl font-bold ${colorClass} mb-2">
+                    <div class="text-3xl font-bold ${colorClass} mb-2 market-exit-score">
                         ${marketExitData.score}/100
                         ${trendIcon}
                     </div>
-                    <div class="text-sm ${textClass} mb-2">
-                        ${marketExitData.riskLevel.text.toUpperCase()}
+                    <div class="text-sm ${textClass} mb-2 market-exit-status">
+                        ${marketExitData.riskLevel.text}
                     </div>
                 </div>
                 
-                <!-- Barra de progresso -->
                 <div class="w-full bg-gray-700 rounded-full h-3 mb-4">
                     <div class="${marketExitData.score >= 80 ? 'bg-red-400' : marketExitData.score >= 60 ? 'bg-orange-400' : marketExitData.score >= 40 ? 'bg-yellow-400' : 'bg-green-400'} 
-                              h-3 rounded-full transition-all duration-500" 
+                              h-3 rounded-full" 
                          style="width: ${marketExitData.score}%"></div>
                 </div>
                 
-                <!-- Recomendação -->
-                <div class="text-xs ${textClass} text-center mb-3 font-medium">
+                <div class="text-xs ${textClass} text-center mb-1 font-medium">
                     ${marketExitData.recommendation}
                 </div>
+                <p class="market-exit-context">Risco de ciclo — não é ordem por ativo.</p>
                 
-                <!-- Indicadores válidos -->
                 <div class="flex justify-between items-center text-xs text-gray-400">
                     <span>Indicadores: ${marketExitData.validIndicators}/${marketExitData.totalIndicators}</span>
                     <span class="text-xs">
@@ -840,8 +833,8 @@ export function renderMarketExitCard(container) {
                     </div>
                 ` : ''}
                 
-                <div class="mt-3 text-xs text-gray-500 text-center">
-                    Clique para ver detalhes
+                <div class="mt-3 text-xs text-center" style="color:#8b949e;">
+                    Ver detalhe do ciclo
                 </div>
             </div>
         `;
@@ -851,23 +844,21 @@ export function renderMarketExitCard(container) {
         
         // Renderiza card de erro
         container.innerHTML = `
-            <div class="crypto-card bg-gray-800/50 border-gray-600/30 border-2">
+            <div class="crypto-card market-exit-card bg-gray-800/50 border-gray-600/30 border-2" id="market-exit-card">
                 <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-lg font-bold text-white">Market Exit Indicator</h3>
-                    <span class="text-2xl">⚠️</span>
+                    <h3 class="text-lg font-bold text-white">Market Exit</h3>
+                    <span class="text-sm" style="color:#8b949e;">ciclo</span>
                 </div>
                 
                 <div class="text-center">
-                    <div class="text-xl font-bold text-gray-400 mb-2">--/100</div>
-                    <div class="text-sm text-gray-500 mb-4">INDISPONÍVEL</div>
+                    <div class="text-xl font-bold text-gray-400 mb-2 market-exit-score">--/100</div>
+                    <div class="text-sm mb-4 market-exit-status" style="color:#8b949e;">Indisponível</div>
                     
                     <div class="w-full bg-gray-700 rounded-full h-3 mb-4">
                         <div class="bg-gray-500 h-3 rounded-full" style="width: 0%"></div>
                     </div>
                     
-                    <div class="text-xs text-gray-500 text-center">
-                        Erro ao carregar indicadores
-                    </div>
+                    <p class="market-exit-context">Não foi possível carregar o risco de ciclo.</p>
                 </div>
             </div>
         `;
@@ -926,9 +917,7 @@ export async function showMarketExitPage() {
                 <div class="text-center text-gray-400">
                     <p>Última atualização: ${new Date(marketExitData.timestamp).toLocaleString('pt-BR')}</p>
                     <p class="text-sm mt-2">
-                        ${marketExitData.score <= 33 ? '🟢 Momento favorável para manter posições' : 
-                          marketExitData.score <= 66 ? '🟡 Atenção! Considere reduzir exposição' : 
-                          '🔴 Alerta! Momento de considerar saída do mercado'}
+                        ${marketExitData.recommendation}. Risco de ciclo — não é ordem por ativo.
                     </p>
                 </div>
             </div>
@@ -950,12 +939,10 @@ export async function showMarketExitPage() {
             <div class="crypto-card p-6 mt-6">
                 <h3 class="text-lg font-bold mb-3">ℹ️ Sobre este indicador</h3>
                 <div class="text-sm text-gray-400 space-y-2">
-                    <p>• O Market Exit Indicator combina 8 métricas diferentes para avaliar o risco atual do mercado de criptomoedas.</p>
+                    <p>• O Market Exit combina 8 métricas para avaliar o risco de ciclo do mercado.</p>
                     <p>• Cada indicador tem um peso específico baseado em sua eficácia histórica.</p>
-                    <p>• 🟢 0-33: Baixo risco - momento favorável para manter ou aumentar posições.</p>
-                    <p>• 🟡 34-66: Risco moderado - considere reduzir exposição ou tomar lucros parciais.</p>
-                    <p>• 🔴 67-100: Alto risco - momento de considerar saída significativa do mercado.</p>
-                    <p>• ⚠️ Este é um indicador educativo e não deve ser usado como única fonte para decisões de investimento.</p>
+                    <p>• 0–33: risco de ciclo baixo. 34–66: moderado. 67–100: alto.</p>
+                    <p>• Isto é contexto de mercado, não ordem por ativo. Informativo — você decide.</p>
                 </div>
             </div>
         </div>
@@ -1128,7 +1115,7 @@ function renderIndicatorDetails(indicators) {
         
         if (!indicator || indicator.score === null) {
             return `
-                <div class="border-l-4 border-gray-600 pl-4 py-2 opacity-60">
+                <div class="py-2 opacity-60" style="border-top: 1px solid #30363d;">
                     <div class="flex justify-between items-start mb-2">
                         <h4 class="font-semibold">${detail.name}</h4>
                         <span class="text-xs bg-gray-700 px-2 py-1 rounded">${detail.weight}</span>
@@ -1140,7 +1127,7 @@ function renderIndicatorDetails(indicators) {
         }
         
         return `
-            <div class="border-l-4 ${indicator.score <= 33 ? 'border-green-400' : indicator.score <= 66 ? 'border-yellow-400' : 'border-red-400'} pl-4 py-2">
+            <div class="py-2" style="border-top: 1px solid #30363d;">
                 <div class="flex justify-between items-start mb-2">
                     <h4 class="font-semibold">${detail.name}</h4>
                     <div class="flex items-center space-x-2">

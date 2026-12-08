@@ -11,12 +11,83 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=20260907nav">
-    <link rel="stylesheet" href="tradebot-hmi.css?v=20260915invested">
+    <link rel="stylesheet" href="styles.css?v=20261026p0">
+    <link rel="stylesheet" href="tradebot-hmi.css?v=20261028desk">
     <style>
         /* Garante SPA: só a página .active aparece, mesmo se o CSS principal atrasar */
         .page-view { display: none !important; }
         .page-view.active { display: block !important; }
+
+        .book-verdict {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.35rem 1.15rem;
+            background: #161b22;
+            border: 1px solid #30363d;
+            padding: 0.5rem 0.9rem;
+            margin: 0 0 1rem;
+            min-height: 3rem;
+            color: #f0f3f6;
+            position: relative;
+        }
+        .book-verdict__headline {
+            font-family: Sora, system-ui, sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            margin: 0;
+        }
+        .book-verdict__part {
+            font-family: "IBM Plex Mono", ui-monospace, monospace;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        .book-verdict__context {
+            color: #8b949e;
+            font-family: Sora, system-ui, sans-serif;
+            font-size: 0.95rem;
+            line-height: 1.25;
+            margin: 0;
+        }
+        .book-verdict__note,
+        .honesty-clip {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+        .market-exit-context {
+            color: #8b949e;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            text-align: center;
+            margin: 0 0 0.5rem;
+        }
+        #recommendation-card {
+            position: relative;
+        }
+        .book-verdict__part--buy { color: #3fb950; }
+        .book-verdict__part--sell { color: #f85149; }
+        .book-verdict__part--hold { color: #8b949e; }
+        .book-verdict[data-status="loading"] .book-verdict__headline,
+        .book-verdict[data-status="empty"] .book-verdict__headline {
+            color: #8b949e;
+        }
+        @media (max-width: 640px) {
+            .book-verdict {
+                padding: 0.4rem 0.7rem;
+                min-height: 2.75rem;
+                gap: 0.2rem 0.7rem;
+            }
+        }
     </style>
     
     <!-- External JavaScript Libraries -->
@@ -133,6 +204,11 @@
     <!-- Dashboard Page -->
     <div id="dashboard-page" class="page-view active">
         <div class="container mx-auto px-4 py-8">
+            <section id="book-verdict" class="book-verdict" role="status" aria-live="polite" aria-atomic="true" data-status="loading" title="Informativo — você decide. Não é recomendação de investimento.">
+                <h2 class="book-verdict__headline" id="book-verdict-headline">Livro: carregando classificação…</h2>
+                <p class="book-verdict__context" id="book-verdict-context">AI Advisor · você decide. Risco de ciclo, não ordem.</p>
+                <p class="book-verdict__note" id="book-verdict-note">Informativo — você decide. Não é recomendação de investimento.</p>
+            </section>
             <!-- Market Overview -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
                 <!-- Market Cap + Volume Global (Juntos) -->
@@ -228,7 +304,9 @@
                     </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="crypto-cards">
-                    <!-- Cards will be populated by JavaScript -->
+                    <div class="crypto-card p-6" aria-hidden="true"><span class="loading"></span></div>
+                    <div class="crypto-card p-6" aria-hidden="true"><span class="loading"></span></div>
+                    <div class="crypto-card p-6" aria-hidden="true"><span class="loading"></span></div>
                 </div>
             </div>
         </div>
@@ -280,10 +358,11 @@
                     </div>
 
                     <!-- Recommendation Card -->
-                    <div class="crypto-card p-6" id="recommendation-card">
+                    <div class="crypto-card p-6" id="recommendation-card" title="Informativo — você decide. Não é recomendação de investimento.">
                         <h4 class="text-lg font-semibold mb-3">
                             <i class="fas fa-robot mr-2"></i>Recomendação IA
                         </h4>
+                        <p class="honesty-clip" id="recommendation-honesty">Informativo — você decide. Não é recomendação de investimento.</p>
                         <div id="recommendation-content">
                             <span class="loading"></span>
                         </div>
@@ -390,7 +469,7 @@
     </div>
 
     <!-- Trade Bot Page -->
-    <div id="trade-bot-page" class="page-view">
+    <div id="trade-bot-page" class="page-view" data-active-tab="overview">
         <div class="tb-hmi">
 
             <!-- ============ COMMAND BAR ============ -->
@@ -437,7 +516,7 @@
                 </div>
             </header>
 
-            <!-- ============ KPI STRIP ============ -->
+            <!-- ============ KPI STRIP: lead P&amp;L + invested; rest behind Mais métricas ============ -->
             <div class="tb-kpi-strip" id="tb-kpi-grid" aria-label="Indicadores">
                 <article class="tb-readout tb-readout--lead">
                     <span class="tb-readout__tag">P&amp;L Aberto</span>
@@ -456,33 +535,43 @@
                     <div class="tb-readout__sub" id="trade-bot-avg-pnl">Média: 0.00%</div>
                 </article>
                 <article class="tb-readout">
-                    <span class="tb-readout__tag">Win Rate</span>
-                    <div class="tb-readout__value tabular-nums" id="trade-bot-win-rate">0.00%</div>
-                    <div class="tb-readout__sub" id="trade-bot-closed-trades">0 trades fechados</div>
-                </article>
-                <article class="tb-readout">
-                    <span class="tb-readout__tag">Profit Factor</span>
-                    <div class="tb-readout__value tabular-nums" id="tb-profit-factor">0.00</div>
-                    <div class="tb-readout__sub" id="tb-profit-factor-sub">Wins/Losses brutos</div>
-                </article>
-                <article class="tb-readout">
-                    <span class="tb-readout__tag">Drawdown Máx.</span>
-                    <div class="tb-readout__value tabular-nums" id="tb-max-drawdown">0.00%</div>
-                    <div class="tb-readout__sub" id="tb-max-dd-sub">Pico - Vale</div>
-                </article>
-                <article class="tb-readout">
-                    <span class="tb-readout__tag">Expectativa</span>
-                    <div class="tb-readout__value tabular-nums" id="tb-expectancy">$0.00</div>
-                    <div class="tb-readout__sub" id="tb-expectancy-sub">por trade médio</div>
-                </article>
-                <article class="tb-readout">
-                    <span class="tb-readout__tag">Total Entradas</span>
-                    <div class="tb-readout__value tabular-nums" id="trade-bot-entry-total">0</div>
-                    <div class="tb-readout__sub" id="trade-bot-entry-breakdown">0 buy / 0 sell</div>
+                    <span class="tb-readout__tag">P&amp;L Hoje</span>
+                    <div class="tb-readout__value tabular-nums" id="tb-today-pnl">$0.00</div>
+                    <div class="tb-readout__sub" id="tb-today-pnl-sub">nenhum fechamento hoje</div>
                 </article>
             </div>
+            <details class="tb-kpi-more">
+                <summary>Mais métricas · win rate, drawdown, fator, expectativa</summary>
+                <div class="tb-kpi-strip tb-kpi-strip--more">
+                    <article class="tb-readout">
+                        <span class="tb-readout__tag">Win Rate</span>
+                        <div class="tb-readout__value tabular-nums" id="trade-bot-win-rate">0.00%</div>
+                        <div class="tb-readout__sub" id="trade-bot-closed-trades">0 trades fechados</div>
+                    </article>
+                    <article class="tb-readout">
+                        <span class="tb-readout__tag">Drawdown Máx.</span>
+                        <div class="tb-readout__value tabular-nums" id="tb-max-drawdown">0.00%</div>
+                        <div class="tb-readout__sub" id="tb-max-dd-sub">Pico - Vale</div>
+                    </article>
+                    <article class="tb-readout">
+                        <span class="tb-readout__tag">Profit Factor</span>
+                        <div class="tb-readout__value tabular-nums" id="tb-profit-factor">0.00</div>
+                        <div class="tb-readout__sub" id="tb-profit-factor-sub">Wins/Losses brutos</div>
+                    </article>
+                    <article class="tb-readout">
+                        <span class="tb-readout__tag">Expectativa</span>
+                        <div class="tb-readout__value tabular-nums" id="tb-expectancy">$0.00</div>
+                        <div class="tb-readout__sub" id="tb-expectancy-sub">por trade médio</div>
+                    </article>
+                    <article class="tb-readout">
+                        <span class="tb-readout__tag">Total Entradas</span>
+                        <div class="tb-readout__value tabular-nums" id="trade-bot-entry-total">0</div>
+                        <div class="tb-readout__sub" id="trade-bot-entry-breakdown">0 buy / 0 sell</div>
+                    </article>
+                </div>
+            </details>
 
-            <!-- ============ MAIN: ABERTOS + ÚLTIMOS TRADES ============ -->
+            <!-- ============ DESK: abertos | últimos + equity/DD/diário ============ -->
             <section class="tb-main" aria-label="Operação">
                 <div class="tb-main__open">
                     <div class="tb-well tb-well--flush">
@@ -498,24 +587,50 @@
                             </div>
                         </div>
                         <div id="trade-bot-open-positions" class="tb-table-wrap">
-                            <p class="tb-empty">Sem exposição. Ao ligar o bot, cada par entra aqui com entrada, atual, SL/TP e P&amp;L.</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="tb-main__side">
-                    <div class="tb-well tb-well--flush">
-                        <div class="tb-well__head">
-                            <h3 class="tb-well__title">Últimos trades</h3>
-                            <span class="tb-well__stamp" id="tb-recent-count">0</span>
-                        </div>
-                        <div id="tb-recent-trades" class="tb-recent">
-                            <p class="tb-empty">Trades fechados recentes aparecem aqui.</p>
+                            <p class="tb-empty">Sem exposição. Ao ligar o bot, cada par entra aqui com lado, entrada, atual e P&amp;L.</p>
                         </div>
                     </div>
                     <div class="tb-well tb-well--flush tb-well--detail">
                         <h3 class="tb-well__title">Detalhe da posição</h3>
                         <div id="tb-open-detail">
-                            <p class="tb-empty">Selecione uma posição aberta para ver contexto completo.</p>
+                            <p class="tb-empty">Selecione uma posição aberta para ver entrada, SL/TP e contexto.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="tb-main__side">
+                    <div class="tb-well tb-well--flush tb-well--recent">
+                        <div class="tb-well__head">
+                            <h3 class="tb-well__title">Últimos trades</h3>
+                            <span class="tb-well__stamp" id="tb-recent-count">0</span>
+                        </div>
+                        <div id="tb-recent-trades" class="tb-recent">
+                            <p class="tb-empty">Sem fechamentos ainda. Cada ciclo BUY→SELL aparece aqui com motivo, lucro ou prejuízo em número e cor.</p>
+                        </div>
+                    </div>
+                    <div class="tb-well tb-well--flush tb-chart-dock">
+                        <div class="tb-well__head">
+                            <h3 class="tb-well__title">Gráficos</h3>
+                            <div class="tb-chart-switch" role="tablist" aria-label="Curva visível">
+                                <button type="button" class="tb-chart-switch__btn active" role="tab" aria-selected="true" data-tb-chart="equity">Equity</button>
+                                <button type="button" class="tb-chart-switch__btn" role="tab" aria-selected="false" data-tb-chart="drawdown">Drawdown</button>
+                                <button type="button" class="tb-chart-switch__btn" role="tab" aria-selected="false" data-tb-chart="daily">P&amp;L diário</button>
+                            </div>
+                        </div>
+                        <div class="tb-chart-stage">
+                            <div class="tb-chart-pane is-on" data-tb-chart-pane="equity">
+                                <div class="tb-display__legend">
+                                    <span class="tb-leg tb-leg--eq">Equity</span>
+                                    <span class="tb-leg tb-leg--pk">Pico</span>
+                                </div>
+                                <canvas id="trade-bot-cumulative-chart" height="160"></canvas>
+                            </div>
+                            <div class="tb-chart-pane" data-tb-chart-pane="drawdown">
+                                <span id="tb-dd-stamp" class="tb-well__stamp tabular-nums">Máx: 0.00%</span>
+                                <canvas id="trade-bot-drawdown-chart" height="160"></canvas>
+                            </div>
+                            <div class="tb-chart-pane" data-tb-chart-pane="daily">
+                                <canvas id="trade-bot-daily-chart" height="160"></canvas>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -524,45 +639,22 @@
             <!-- ============ TABS: análise ============ -->
             <section id="tb-tabs-section" class="tb-recipes">
                 <div class="tb-tabs-nav" role="tablist" aria-label="Painel Trade Bot">
-                    <button class="tb-tab active" role="tab" aria-selected="true" data-tb-tab="overview">Visão Geral</button>
-                    <button class="tb-tab" role="tab" aria-selected="false" data-tb-tab="open">
-                        Trades Abertos
-                        <span id="tb-tab-open-count" class="tb-tab-count hidden">0</span>
-                    </button>
                     <button class="tb-tab" role="tab" aria-selected="false" data-tb-tab="history">Histórico</button>
                     <button class="tb-tab" role="tab" aria-selected="false" data-tb-tab="performance">Desempenho</button>
-                    <button class="tb-tab" role="tab" aria-selected="false" data-tb-tab="logs">Logs &amp; Eventos</button>
+                    <button class="tb-tab active" role="tab" aria-selected="true" data-tb-tab="overview">Mercado</button>
+                    <button class="tb-tab" role="tab" aria-selected="false" data-tb-tab="open">
+                        Roster
+                        <span id="tb-tab-open-count" class="tb-tab-count hidden">0</span>
+                    </button>
+                    <button class="tb-tab" role="tab" aria-selected="false" data-tb-tab="logs">Logs</button>
                 </div>
 
-                <!-- ================= TAB: OVERVIEW ================= -->
+                <!-- ================= TAB: MERCADO (gráficos vivem no desk) ================= -->
                 <div class="tb-tab-panel active" data-tb-panel="overview">
-                    <div class="tb-recipe-grid">
-                        <div class="tb-well">
-                            <div class="tb-well__head">
-                                <h3 class="tb-well__title">Equity</h3>
-                                <div class="tb-display__legend">
-                                    <span class="tb-leg tb-leg--eq">Equity</span>
-                                    <span class="tb-leg tb-leg--pk">Pico</span>
-                                </div>
-                            </div>
-                            <canvas id="trade-bot-cumulative-chart" height="200"></canvas>
-                        </div>
-                        <div class="tb-well">
-                            <div class="tb-well__head">
-                                <h3 class="tb-well__title">Drawdown</h3>
-                                <span id="tb-dd-stamp" class="tb-well__stamp tabular-nums">Máx: 0.00%</span>
-                            </div>
-                            <canvas id="trade-bot-drawdown-chart" height="120"></canvas>
-                        </div>
-                        <div class="tb-well">
-                            <h3 class="tb-well__title">Resultado diário</h3>
-                            <canvas id="trade-bot-daily-chart" height="200"></canvas>
-                        </div>
-                        <div class="tb-well">
-                            <h3 class="tb-well__title">Mercado agora</h3>
-                            <div id="tb-market-overview">
-                                <p class="tb-empty">Sem ticker ainda. O readout enche quando a API de mercado responder.</p>
-                            </div>
+                    <div class="tb-well">
+                        <h3 class="tb-well__title">Mercado agora</h3>
+                        <div id="tb-market-overview">
+                            <p class="tb-empty">Sem ticker ainda. O readout enche quando a API de mercado responder. Equity, drawdown e P&amp;L diário ficam no painel Gráficos acima.</p>
                         </div>
                     </div>
                 </div>
@@ -583,7 +675,7 @@
                                 </div>
                             </div>
                             <div id="trade-bot-open-positions-tab" class="tb-table-wrap">
-                                <p class="tb-empty">Mesma lista da seção principal, com mais espaço.</p>
+                                <p class="tb-empty">Roster expandido: sparkline 48h, barra SL→TP e ações. A mesa principal acima já mostra o risco aberto.</p>
                             </div>
                         </div>
                         <div class="tb-well">
@@ -942,7 +1034,7 @@
     <script src="supabase.local.js?v=20260828a"></script>
 
     <!-- Custom JavaScript (anti-cache versionado para evitar código velho no navegador) -->
-    <script type="module" src="script.js?v=20261026rec"></script>
+    <script type="module" src="script.js?v=20261028desk"></script>
 
 
     <!-- Settings Modal -->
