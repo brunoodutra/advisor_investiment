@@ -113,13 +113,7 @@ services:
       - "127.0.0.1:8899:8899"
     volumes:
       - ./:/workspace
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+    gpus: all
     environment:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
@@ -129,6 +123,12 @@ services:
       DEEPINFRA_BASE_URL: ${DEEPINFRA_BASE_URL:-}
       OLLAMA_HOST: ${OLLAMA_HOST:-}
       OLLAMA_API_KEY: ${OLLAMA_API_KEY:-}
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      TF_USE_LEGACY_KERAS: "1"
+      PATH: /usr/local/lib/python3.12/dist-packages/nvidia/cu13/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      XLA_FLAGS: --xla_gpu_cuda_data_dir=/usr/local/lib/python3.12/dist-packages/nvidia/cu13
+      LD_LIBRARY_PATH: /usr/local/lib/python3.12/dist-packages/nvidia/cu13/lib
     profiles: ["notebook.crypto"]
     restart: unless-stopped
 

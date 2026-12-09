@@ -1,8 +1,10 @@
+# RTX 50 / Blackwell (compute capability 12.0): CUDA 13 build with bundled libs.
+# Dockerfile reinstalls tensorflow-cuda13 after tf-keras (which pulls CUDA-12 tensorflow).
+tensorflow-cuda13[and-cuda]==2.22.0
+# Keep Keras 2 API for existing notebooks/SavedModels (tf.keras.models.load_model).
+tf-keras==2.22.0
 
-tensorflow>=2.15.0
-keras<3.0.0
-tensorflow-addons
-numpy==1.23.5
+numpy>=1.26,<2.3
 pandas==2.2.3
 scikit-learn==1.6.0
 matplotlib==3.10.0
