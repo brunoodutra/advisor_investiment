@@ -2,6 +2,7 @@ import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { fetchRecommendation, fetchTargetStop, fetchData, fetchCryptoData, fetchSpecificRecommendation, fetchSentimentAnalysis, fetchCryptoNews } from './api.js';
 import { loadLightweightChart} from './chart.js';
+import { goToLogin } from './authRedirect.js';
 import { formatCurrency, formatLargeNumber, getIconUrls, setImageWithFallback } from './utils.js';
 
 function isCryptoLocked(cryptoId) {
@@ -10,8 +11,7 @@ function isCryptoLocked(cryptoId) {
 }
 
 function goToAuthForUnlock() {
-    state.auth.redirectTo = 'dashboard';
-    showPage('auth');
+    goToLogin('dashboard');
 }
 
 function escapeHtml(value) {

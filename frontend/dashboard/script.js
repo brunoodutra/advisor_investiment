@@ -6,7 +6,7 @@ import { renderCryptoCards, showPage, toggleTheme, toggleViewMode, preloadRecomm
 import { changeCrypto, changeTimeframe, home_dashboard, loadLightweightChart, openSettings, resetSettings, saveSettings, toggleRuler, showRulerInfo, clearRuler } from './chart.js';
 import { renderMarketExitCard, showMarketExitPage } from './marketExit.js';
 import { toggleMAPanel, applyMASettings, clearAllMA, handlePeriodCheckboxChange, updateMAToggleButtonState, toggleMovingAverages, toggleFibonacci, toggleRSI, toggleMACD } from './indicatorControls.js';
-import { initAuth, wireAuthUI, requireAuthThenNavigate } from './auth.js';
+import { initAuth, wireAuthUI, requireAuthThenNavigate, goToLogin } from './auth.js';
 import { loadUserSettings } from './userSettings.js';
 import { refreshAlerts, wireAlertsUI } from './alerts.js';
 import { initAIChat } from './chat.js';
@@ -243,8 +243,7 @@ function wireDemoUnlockUI() {
     const btn = document.getElementById('demo-unlock-btn');
     if (!btn) return;
     btn.addEventListener('click', () => {
-        state.auth.redirectTo = 'dashboard';
-        showPage('auth');
+        goToLogin('dashboard');
     });
 }
 

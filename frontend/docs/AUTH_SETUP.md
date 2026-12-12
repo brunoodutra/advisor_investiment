@@ -1,56 +1,20 @@
-# Caminho B (MVP com usuários) — Setup de Auth + DB (Supabase)
+# Configuração de autenticação (Supabase)
 
-Este projeto é um frontend estático. Para ter cadastro/login + banco de dados (preferências e alertas), a opção mais simples é usar Supabase (Auth + Postgres) direto no browser com RLS.
+O login vive em `/login` (`frontend/login/`). A lógica compartilhada está em `frontend/shared/auth/`.
 
-## 1) Criar o projeto no Supabase
+## Variáveis de build
+Somente a **anon/publishable key** (pública por desenho). Nunca a service role (`sb_secret_`): o build falha se detectar.
 
-- Crie um projeto no Supabase
-- Em Authentication:
-  - Habilite Email/Password
-  - Configure o Site URL (ex.: `https://seudominio.com`)
-  - Configure Redirect URLs (ex.: `https://seudominio.com/dashboard/`)
+- Dev: copie `frontend/.env.example` para `frontend/.env.local` e preencha.
+- Docker: defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` no `.env` da raiz (o `docker-compose.yml` repassa como build args).
 
-## 2) Criar tabelas e políticas (RLS)
+## Painel do Supabase
+**Authentication → URL Configuration**
+- Site URL: URL principal (produção, ou `http://localhost:8080` enquanto não houver domínio).
+- Redirect URLs: `http://localhost:5173/**`, `http://localhost:8080/**`, `https://SEU-DOMINIO/**`.
 
-- Abra o SQL Editor
-- Cole e execute o arquivo [schema.sql](file:///b:/projects/cryptodash-pro_site/supabase/schema.sql)
+**Authentication → Providers**
+- Google habilitado. No Google Cloud, o redirect autorizado é `https://<projeto>.supabase.co/auth/v1/callback`.
+- Email: mínimo 8 caracteres e requisitos de maiúscula, minúscula, número e símbolo (mesma regra do formulário).
 
-O arquivo cria:
-- `profiles` (espelho de dados básicos do usuário)
-- `user_settings` (preferências do dashboard por usuário)
-- `alerts` (alertas persistidos)
-- RLS para cada usuário acessar apenas os próprios dados
-
-## 3) Conectar o dashboard ao Supabase
-
-No dashboard, você pode salvar de 2 formas:
-
-- arquivo local: [supabase.local.js](file:///b:/projects/cryptodash-pro_site/dashboard/supabase.local.js)
-- painel “Configurar Supabase” na tela de login
-
-Se quiser deixar salvo em arquivo, preencha `dashboard/supabase.local.js` com:
-
-```js
-window.SUPABASE_LOCAL_CONFIG = {
-  url: 'https://seu-projeto.supabase.co',
-  anonKey: 'SUA_ANON_PUBLIC_KEY'
-};
-```
-
-Esse arquivo está no `.gitignore` do dashboard e nao deve ir para o repositório.
-
-Campos:
-
-- `url`: Project URL do Supabase
-- `anonKey`: anon public key (Settings → API → anon)
-
-Importante: nunca use chave `sb_secret_*` no frontend. Se aparecer `sb_secret_...`, você copiou a service role key.
-
-## 4) Validar localmente
-
-- Abra `http://localhost:4173/dashboard/`
-- Clique em “Entrar” → “Criar conta”
-- Depois do login:
-  - “Configurações” passa a sincronizar para `user_settings`
-  - “Alertas” permite criar/listar/pausar/excluir (tabela `alerts`)
-
+**Confirmação de e-mail e SMTP:** com confirmação ativa, configure SMTP próprio antes de produção (o envio padrão é limitado) e traduza os templates para pt-BR.

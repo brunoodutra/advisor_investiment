@@ -24,11 +24,11 @@ Legenda: [ ] pendente. Cada bloco é um PR.
 - [x] Testes de integração com jsdom (13 cenários). Pendente: E2E em navegador real (Playwright) e axe — o Chromium local não tem as libs de sistema
 
 ## PR 4 — Integração com o dashboard e landing
-- [ ] `auth.js` enxuto, guarda de rota com `buildLoginUrl`, sessão expirada
-- [ ] Remover `#auth-page`, painel de config, `supabaseRuntimeConfig.js`, `supabase.local.js*`
-- [ ] Migrar `state.auth`/`auth:changed` para `session.js`
-- [ ] CTAs da landing para `/login`
-- [ ] Limpar chaves legadas do `localStorage`
+- [x] `auth.js` enxuto, guarda de rota com `buildLoginUrl`, sessão expirada
+- [x] Remover `#auth-page`, painel de config, `supabaseRuntimeConfig.js`, `supabase.local.js*`
+- [ ] Migrar `state.auth`/`auth:changed` para `session.js` (adiado: `dashboard/auth.js` mantém `state.auth`, `auth:changed` e a API antiga como camada de compatibilidade sobre `shared/auth`; alerts.js e userSettings.js seguem inalterados)
+- [x] CTAs da landing para `/login`
+- [x] Limpar chaves legadas do `localStorage`
 
 ## Configuração externa (você)
 - [ ] Provider Google no Supabase e OAuth Client no Google Cloud

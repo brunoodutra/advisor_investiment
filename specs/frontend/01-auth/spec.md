@@ -20,7 +20,7 @@ Planos/premium e vínculo com exchange (F7), GitHub/Apple, magic link, MFA.
 - **RF6** Mensagens de erro traduzidas e acionáveis, mapeadas por código de erro do Supabase (credenciais inválidas, e-mail não confirmado, usuário já existe, senha fraca, limite de tentativas, rede/timeout, provedor indisponível, erro desconhecido). Nunca expor texto cru em inglês; log técnico só no console.
 - **RF7** Após login, redirecionar a `next` sem recarregar; nav do dashboard reflete o usuário na hora.
 - **RF8** Se já logado ao abrir `/login`, redirecionar a `next`.
-- **RF9** Logout limpa estado e sessão e volta à landing ou `/login`. Sessão expirada no dashboard leva a `/login?next=<rota atual>` com aviso "Sua sessão expirou".
+- **RF9** Logout limpa estado e sessão e mantém o usuário no dashboard em modo demonstração (o dashboard tem modo público limitado ao BTC). Sessão expirada no dashboard leva a `/login?next=<rota atual>` com aviso "Sua sessão expirou".
 - **RF10** Remover o painel de configuração do Supabase (URL/anon key) da UI. Configuração vem de variáveis de build (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Sem config, a página mostra "Login indisponível no momento" (e erro técnico no console), sem formulário de chaves.
 - **RF11** Landing e dashboard apontam para `/login` (CTAs "Entrar" e "Criar conta" com `?mode=signup`).
 

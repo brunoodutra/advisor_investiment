@@ -19,5 +19,4 @@ Documentos principais:
 Dashboard:
 
 - entrada: [index.html](file:///b:/projects/cryptodash-pro_site/dashboard/index.html)
-- config local do Supabase: [supabase.local.js](file:///b:/projects/cryptodash-pro_site/dashboard/supabase.local.js)
 - docs tecnicas: [dashboard/docs](file:///b:/projects/cryptodash-pro_site/dashboard/docs/)
