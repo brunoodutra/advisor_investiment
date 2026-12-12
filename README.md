@@ -73,17 +73,53 @@ docker compose --profile bot up -d --build
 
 O bot só opera enquanto `bot_config.json` estiver `status: running` (toggle no dashboard). Fechamento emergencial e close por ativo são enfileirados e o bot executa **mesmo pausado**.
 
-## Raspberry (inferência com TFLite runtime)
+## Raspberry (API + inferência TFLite)
+
+Nesta máquina o kernel é 64 bits (`uname -m` = `aarch64`) e o userland é 32 bits (`dpkg --print-architecture` = `armhf`, cliente Docker ELF 32 bits). Imagem `linux/arm64` não sobe: o processo morre com exit 159 por causa de `/etc/ld.so.preload` (`libarmmem` 32 bits). O compose da Pi **não** força `platform: linux/arm64`.
+
+O frontend fica no PC (depois na Vercel). Na Pi sobem só API e inferência:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.rpi.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.rpi.yml up -d --build api inference
 ```
 
-Com o bot:
+`docker-compose.rpi.yml` troca a inferência para `backend/Dockerfile.inference.tflite`, define `MODEL_BACKEND=tflite` e monta a pasta de modelos do host em modo somente leitura. Assim um `.tflite` novo entra com `restart inference`, sem rebuild.
+
+### Por que a imagem é Python 3.11 e piwheels
+
+PyPI não publica wheel armv7 de numpy, pandas e scikit-learn para o Python desta imagem. O `uname -m` ainda diz `aarch64`, então um build from source configura o alvo errado e quebra. As duas Dockerfiles instalam com:
 
 ```bash
-docker compose --profile bot -f docker-compose.yml -f docker-compose.rpi.yml up -d --build
+pip install --prefer-binary --extra-index-url https://www.piwheels.org/simple
 ```
+
+piwheels tem wheel `cp311` `linux_armv7l`. Por isso a base é `python:3.11-slim`, não 3.10.
+
+Pacotes de sistema que as wheels exigem e o `slim` não traz:
+
+- `libopenblas0` — numpy (API e inferência)
+- `libatomic1` — scipy, puxado pelo scikit-learn na inferência
+
+`uvicorn` vai sem o extra `[standard]`. Esse extra puxa `uvloop`, e a versão atual não tem wheel armv7. O `ccxt` fica em `4.5.60` (`backend/Trade_Bot/requirements.txt`): a partir de `4.5.81` ele exige `uvloop==0.22.1`, que só tem wheel aarch64.
+
+### Modelos
+
+Não copie a pasta `models` inteira. A inferência TFLite usa, em `backend/AI/Classification/Experiments/Cryptos/models/`:
+
+- `model_CNN_MultiHead_2D_crypto_{BTC,ETH,ADA,SOL,XRP}_last.tflite`
+- `model_CNN_MultiHead_2D_crypto_{CRYPTO}_last/config.json`
+
+`saved_model.pb`, `variables/`, `assets/` e `*_history.csv` são do treino Keras. Cada moeda carrega o próprio `.tflite`. Sem o arquivo, aquela moeda é pulada (a ADA ficou assim até o arquivo chegar). Git ignora `*.tflite` e essa pasta; a cópia é por `rsync`, não por `git pull`.
+
+### Bot na Pi
+
+O bot continua no profile `bot` e não sobe no comando acima. Padrão do projeto: `TRADING_MODE=PAPER` e `status: paused` em `bot_settings.yaml`. São dois interruptores independentes. Detalhe em [backend/Trade_Bot/README.md](backend/Trade_Bot/README.md).
+
+```bash
+docker compose --profile bot -f docker-compose.yml -f docker-compose.rpi.yml up -d trade_bot
+```
+
+No `.env`, não ponha comentário na mesma linha (`TRADING_MODE=REAL #PAPER`). O Compose pode tratar o texto inteiro como valor.
 
 ## GPU (NVIDIA / WSL2)
 
