@@ -1,0 +1,40 @@
+# Tarefas — Spec 01 Auth
+
+Legenda: [ ] pendente. Cada bloco é um PR.
+
+## PR 1 — Bootstrap Vite e tokens
+- [x] Criar `frontend/package.json`, `vite.config.js` multi-page (landing, login, dashboard)
+- [x] `shared/tokens.css` (roadmap §6) e fontes locais (Archivo, IBM Plex Mono)
+- [x] Dockerfile em dois estágios e ajuste do `docker-compose.yml` (build args `VITE_*`)
+- [x] `nginx.conf` e `vercel.json` servindo `/login` e `/dashboard/`
+- [ ] Landing e dashboard continuam idênticos funcionalmente (smoke manual no navegador; build e HTTP verificados)
+- [x] Check de build contra `sb_secret_`
+
+## PR 2 — Núcleo de auth (sem UI)
+- [ ] `client.js`, `session.js`, `redirect.js`, `errors.js`, `actions.js`
+- [ ] Testes unitários (errors, redirect, actions)
+
+## PR 3 — Página /login
+- [ ] HTML semântico + CSS com tokens (duas colunas / mobile)
+- [ ] Entrar, Criar conta, estados de loading, validação inline, mostrar senha
+- [ ] Tela "Verifique seu e-mail" com reenvio
+- [ ] Recuperar senha e nova senha
+- [ ] Google OAuth (+ `next` em `sessionStorage`, `access_denied`)
+- [ ] Redirecionamento se já logado
+- [ ] E2E Playwright e axe
+
+## PR 4 — Integração com o dashboard e landing
+- [ ] `auth.js` enxuto, guarda de rota com `buildLoginUrl`, sessão expirada
+- [ ] Remover `#auth-page`, painel de config, `supabaseRuntimeConfig.js`, `supabase.local.js*`
+- [ ] Migrar `state.auth`/`auth:changed` para `session.js`
+- [ ] CTAs da landing para `/login`
+- [ ] Limpar chaves legadas do `localStorage`
+
+## Configuração externa (você)
+- [ ] Provider Google no Supabase e OAuth Client no Google Cloud
+- [ ] Redirect URLs (local, `:8080`, produção)
+- [ ] SMTP e templates de e-mail em pt-BR
+- [ ] Definir política de senha e se a confirmação de e-mail fica ativa
+
+## Verificação final
+- [ ] Os 11 critérios de aceite da spec
