@@ -8,8 +8,8 @@ function getRecommendationsBase() {
 
     const host = window.location.hostname;
     const isLocal = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local');
-    if (isLocal) return 'http://127.0.0.1:8000';
-
+    //if (isLocal) return 'http://127.0.0.1:8000';
+    if (isLocal) return 'http://192.168.15.25:8000';
     return '/api/reco';
 }
 
