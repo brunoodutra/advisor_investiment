@@ -15,13 +15,13 @@ Legenda: [ ] pendente. Cada bloco é um PR.
 - [x] Testes unitários (errors, redirect, actions, password) — 57 testes, `npm test`
 
 ## PR 3 — Página /login
-- [ ] HTML semântico + CSS com tokens (duas colunas / mobile)
-- [ ] Entrar, Criar conta, estados de loading, validação inline, mostrar senha
-- [ ] Tela "Verifique seu e-mail" com reenvio
-- [ ] Recuperar senha e nova senha
-- [ ] Google OAuth (+ `next` em `sessionStorage`, `access_denied`)
-- [ ] Redirecionamento se já logado
-- [ ] E2E Playwright e axe
+- [x] HTML semântico + CSS com tokens (duas colunas / mobile)
+- [x] Entrar, Criar conta, estados de loading, validação inline, mostrar senha
+- [x] Tela "Verifique seu e-mail" com reenvio
+- [x] Recuperar senha e nova senha
+- [x] Google OAuth (+ `next` em `sessionStorage`, `access_denied`)
+- [x] Redirecionamento se já logado
+- [x] Testes de integração com jsdom (13 cenários). Pendente: E2E em navegador real (Playwright) e axe — o Chromium local não tem as libs de sistema
 
 ## PR 4 — Integração com o dashboard e landing
 - [ ] `auth.js` enxuto, guarda de rota com `buildLoginUrl`, sessão expirada

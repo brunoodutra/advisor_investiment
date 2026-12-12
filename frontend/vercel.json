@@ -3,6 +3,8 @@
     "api/reco/[...path].js": {
       "maxDuration": 10
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/login", "destination": "/login/index.html" }
+  ]
 }
-

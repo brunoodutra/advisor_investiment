@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta name="color-scheme" content="dark">
+    <title>Entrar · CryptoDash Pro</title>
+    <script type="module" src="./login.js"></script>
+</head>
+<body>
+    <a class="skip-link" href="#auth-main">Ir para o formulário</a>
+
+    <div class="shell">
+        <aside class="brand" aria-label="Sobre o CryptoDash Pro">
+            <a class="brand__mark" href="/">CryptoDash Pro</a>
+            <div class="brand__body">
+                <h2 class="brand__title">Sinais, sentimento e um chat que consulta os dois.</h2>
+                <ul class="brand__list">
+                    <li><strong>Sinais de compra, venda e espera</strong> de uma rede neural própria, com alvo e stop por perfil de risco.</li>
+                    <li><strong>Sentimento e notícias</strong> do mercado no mesmo painel dos gráficos.</li>
+                    <li><strong>Chat com IA</strong> que usa essas ferramentas para responder.</li>
+                </ul>
+            </div>
+            <p class="brand__note">Conteúdo educacional e informativo. Não é recomendação de investimento: a decisão é sua.</p>
+        </aside>
+
+        <main class="panel" id="auth-main" tabindex="-1">
+            <div class="panel__inner">
+
+                <!-- Carregando sessão -->
+                <section data-view="boot" aria-live="polite">
+                    <p class="muted">Verificando sua sessão…</p>
+                </section>
+
+                <!-- Indisponível (sem configuração) -->
+                <section data-view="unavailable" hidden>
+                    <h1 class="title">Login indisponível no momento</h1>
+                    <p class="lead">Não conseguimos iniciar o serviço de entrada. Tente novamente em alguns minutos.</p>
+                    <a class="btn btn--secondary" href="/">Voltar ao início</a>
+                </section>
+
+                <!-- Entrar / Criar conta -->
+                <section data-view="credentials" hidden>
+                    <div class="tabs" role="tablist" aria-label="Acesso">
+                        <button class="tab" role="tab" id="tab-login" aria-controls="form-login" aria-selected="true" type="button">Entrar</button>
+                        <button class="tab" role="tab" id="tab-signup" aria-controls="form-signup" aria-selected="false" tabindex="-1" type="button">Criar conta</button>
+                    </div>
+
+                    <div class="notice" id="page-notice" role="status" hidden></div>
+
+                    <button class="btn btn--google" id="google-btn" type="button">
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+                        <span id="google-btn-label">Continuar com Google</span>
+                    </button>
+
+                    <div class="divider"><span>ou com e-mail</span></div>
+
+                    <!-- LOGIN -->
+                    <form id="form-login" role="tabpanel" aria-labelledby="tab-login" novalidate>
+                        <div class="field">
+                            <label for="login-email">E-mail</label>
+                            <input id="login-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required aria-describedby="login-email-err">
+                            <p class="field__error" id="login-email-err" hidden></p>
+                        </div>
+                        <div class="field">
+                            <div class="field__row">
+                                <label for="login-password">Senha</label>
+                                <button class="link" type="button" id="to-reset">Esqueci minha senha</button>
+                            </div>
+                            <div class="password">
+                                <input id="login-password" name="password" type="password" autocomplete="current-password" required aria-describedby="login-password-err">
+                                <button class="password__toggle" type="button" data-toggle-password="login-password" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+                            </div>
+                            <p class="field__error" id="login-password-err" hidden></p>
+                        </div>
+                        <p class="form-error" id="login-error" aria-live="polite" hidden></p>
+                        <div class="resend" id="login-resend" hidden>
+                            <button class="link" type="button" id="login-resend-btn">Reenviar e-mail de confirmação</button>
+                        </div>
+                        <button class="btn btn--primary" type="submit" id="login-submit"><span class="btn__label">Entrar</span></button>
+                    </form>
+
+                    <!-- CADASTRO -->
+                    <form id="form-signup" role="tabpanel" aria-labelledby="tab-signup" novalidate hidden>
+                        <div class="field">
+                            <label for="signup-name">Nome</label>
+                            <input id="signup-name" name="name" type="text" autocomplete="name" required aria-describedby="signup-name-err">
+                            <p class="field__error" id="signup-name-err" hidden></p>
+                        </div>
+                        <div class="field">
+                            <label for="signup-email">E-mail</label>
+                            <input id="signup-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required aria-describedby="signup-email-err">
+                            <p class="field__error" id="signup-email-err" hidden></p>
+                        </div>
+                        <div class="field">
+                            <label for="signup-password">Senha</label>
+                            <div class="password">
+                                <input id="signup-password" name="password" type="password" autocomplete="new-password" required aria-describedby="signup-rules signup-password-err">
+                                <button class="password__toggle" type="button" data-toggle-password="signup-password" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+                            </div>
+                            <ul class="rules" id="signup-rules" aria-label="Requisitos da senha"></ul>
+                            <p class="field__error" id="signup-password-err" hidden></p>
+                        </div>
+                        <div class="field field--check">
+                            <input id="signup-terms" name="terms" type="checkbox" required aria-describedby="signup-terms-err">
+                            <label for="signup-terms">Li e aceito os <a href="/terms.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/privacy.html" target="_blank" rel="noopener">Política de Privacidade</a>.</label>
+                            <p class="field__error" id="signup-terms-err" hidden></p>
+                        </div>
+                        <p class="form-error" id="signup-error" aria-live="polite" hidden></p>
+                        <button class="btn btn--primary" type="submit" id="signup-submit"><span class="btn__label">Criar conta</span></button>
+                    </form>
+                </section>
+
+                <!-- Verifique seu e-mail -->
+                <section data-view="verify" hidden>
+                    <h1 class="title">Verifique seu e-mail</h1>
+                    <p class="lead">Enviamos um link de confirmação para <strong id="verify-email"></strong>. Abra o link neste mesmo navegador para entrar.</p>
+                    <p class="form-error" id="verify-error" aria-live="polite" hidden></p>
+                    <p class="muted" id="verify-status" aria-live="polite"></p>
+                    <div class="stack">
+                        <button class="btn btn--secondary" type="button" id="verify-resend">Reenviar e-mail</button>
+                        <button class="link" type="button" data-go="credentials">Usar outro e-mail</button>
+                    </div>
+                </section>
+
+                <!-- Recuperar senha: pedir -->
+                <section data-view="reset-request" hidden>
+                    <h1 class="title">Recuperar senha</h1>
+                    <p class="lead">Informe seu e-mail e enviaremos um link para criar uma nova senha.</p>
+                    <form id="form-reset" novalidate>
+                        <div class="field">
+                            <label for="reset-email">E-mail</label>
+                            <input id="reset-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required aria-describedby="reset-email-err">
+                            <p class="field__error" id="reset-email-err" hidden></p>
+                        </div>
+                        <p class="form-error" id="reset-error" aria-live="polite" hidden></p>
+                        <button class="btn btn--primary" type="submit" id="reset-submit"><span class="btn__label">Enviar link</span></button>
+                    </form>
+                    <button class="link" type="button" data-go="credentials">Voltar para entrar</button>
+                </section>
+
+                <!-- Recuperar senha: enviado -->
+                <section data-view="reset-sent" hidden>
+                    <h1 class="title">Confira seu e-mail</h1>
+                    <p class="lead">Se houver uma conta para esse endereço, o link de recuperação já está a caminho. Ele vale por tempo limitado.</p>
+                    <button class="btn btn--secondary" type="button" data-go="credentials">Voltar para entrar</button>
+                </section>
+
+                <!-- Recuperar senha: nova senha -->
+                <section data-view="reset-update" hidden>
+                    <h1 class="title">Criar nova senha</h1>
+                    <form id="form-update" novalidate>
+                        <div class="field">
+                            <label for="update-password">Nova senha</label>
+                            <div class="password">
+                                <input id="update-password" name="password" type="password" autocomplete="new-password" required aria-describedby="update-rules update-password-err">
+                                <button class="password__toggle" type="button" data-toggle-password="update-password" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+                            </div>
+                            <ul class="rules" id="update-rules" aria-label="Requisitos da senha"></ul>
+                            <p class="field__error" id="update-password-err" hidden></p>
+                        </div>
+                        <p class="form-error" id="update-error" aria-live="polite" hidden></p>
+                        <button class="btn btn--primary" type="submit" id="update-submit"><span class="btn__label">Salvar nova senha</span></button>
+                    </form>
+                </section>
+
+                <!-- Link de recuperação inválido -->
+                <section data-view="reset-invalid" hidden>
+                    <h1 class="title">Link inválido ou expirado</h1>
+                    <p class="lead">O link de recuperação não funciona mais. Peça um novo para continuar.</p>
+                    <button class="btn btn--primary" type="button" data-go="reset-request">Pedir novo link</button>
+                </section>
+
+                <footer class="legal">
+                    <a href="/terms.html">Termos</a>
+                    <a href="/privacy.html">Privacidade</a>
+                    <a href="/">Início</a>
+                </footer>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
