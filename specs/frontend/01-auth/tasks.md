@@ -11,8 +11,8 @@ Legenda: [ ] pendente. Cada bloco é um PR.
 - [x] Check de build contra `sb_secret_`
 
 ## PR 2 — Núcleo de auth (sem UI)
-- [ ] `client.js`, `session.js`, `redirect.js`, `errors.js`, `actions.js`
-- [ ] Testes unitários (errors, redirect, actions)
+- [x] `client.js`, `session.js`, `redirect.js`, `errors.js`, `actions.js`, `password.js`
+- [x] Testes unitários (errors, redirect, actions, password) — 57 testes, `npm test`
 
 ## PR 3 — Página /login
 - [ ] HTML semântico + CSS com tokens (duas colunas / mobile)
