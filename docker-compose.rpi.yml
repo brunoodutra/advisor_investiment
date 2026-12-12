@@ -6,3 +6,5 @@ services:
     environment:
       MODEL_BACKEND: tflite
       TFLITE_MODEL_DIR: /app/backend/AI/Classification/Experiments/Cryptos/models
+    volumes:
+      - ./backend/AI/Classification/Experiments/Cryptos/models:/app/backend/AI/Classification/Experiments/Cryptos/models:ro

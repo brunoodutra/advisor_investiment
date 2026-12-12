@@ -1,4 +1,4 @@
-ccxt
+ccxt==4.5.60
 pandas
 python-dotenv
 numpy
