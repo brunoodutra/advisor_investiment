@@ -186,13 +186,20 @@ class TFServingModel:
             y_np = y.numpy() if hasattr(y, "numpy") else np.array(y)
             return _ensure_preds_2d(y_np)
 
-def _resolve_tflite_path() -> Path:
+def _resolve_tflite_path(crypto: str | None = None) -> Path:
     """
-    Resolve o caminho do arquivo TFLite usando variáveis de ambiente.
-    Prioridade:
-      1) TFLITE_MODEL_PATH
-      2) TFLITE_MODEL_DIR contendo model_int8.tflite, model_dynamic.tflite ou model_fp16.tflite
+    Resolve o arquivo TFLite.
+
+    Com crypto, procura model_CNN_MultiHead_2D_crypto_{crypto}_last.tflite
+    em TFLITE_MODEL_DIR. Sem crypto, cai no arquivo único
+    (TFLITE_MODEL_PATH, model_int8/dynamic/fp16 ou o primeiro *.tflite).
     """
+    if crypto and TFLITE_MODEL_DIR:
+        per_crypto = Path(TFLITE_MODEL_DIR) / f"model_CNN_MultiHead_2D_crypto_{crypto}_last.tflite"
+        if per_crypto.exists():
+            return per_crypto
+        raise FileNotFoundError(f"TFLite não encontrado para {crypto}: {per_crypto.name}")
+
     if TFLITE_MODEL_PATH:
         p = Path(TFLITE_MODEL_PATH)
         if p.exists():
@@ -203,7 +210,6 @@ def _resolve_tflite_path() -> Path:
             cand = base / name
             if cand.exists():
                 return cand
-        # fallback para qualquer .tflite
         for cand in base.glob("*.tflite"):
             return cand
     raise FileNotFoundError("Arquivo TFLite não encontrado. Defina TFLITE_MODEL_PATH ou TFLITE_MODEL_DIR.")
@@ -321,8 +327,7 @@ for model_name in list_of_models:
     checkpoint_filepath =f'{classifcation_model_path}/model_{model_name}_crypto_{cryptos[0]}_{sufix}'
     try:
         if MODEL_BACKEND == 'tflite':
-            # Usa um único modelo TFLite para todos (geral)
-            tflite_path = _resolve_tflite_path()
+            tflite_path = _resolve_tflite_path(cryptos[0])
             trained_best_models[f'{model_name}'] = TFLiteModel(tflite_path)
         else:
             trained_best_models[f'{model_name}']=tf.keras.models.load_model(
@@ -389,13 +394,17 @@ for crypto in cryptos:
     if not os.path.exists(cfg_path):
         print(f'Config não encontrado: {cfg_path}. Pulando {crypto}-{model_name}.')
         continue
-    with open(cfg_path, 'r') as file:
-        parameters = json.load(file)
+    try:
+        with open(cfg_path, 'r') as file:
+            parameters = json.load(file)
+    except json.JSONDecodeError as e:
+        print(f'config.json inválido em {cfg_path}: {e}. Pulando {crypto}-{model_name}.')
+        continue
     
     # Seleciona backend do modelo
     if MODEL_BACKEND == 'tflite':
         try:
-            trained_model = TFLiteModel(_resolve_tflite_path())
+            trained_model = TFLiteModel(_resolve_tflite_path(crypto))
             backend = 'tflite'
         except Exception as e:
             print(f'TFLite não disponível para {crypto}-{model_name}: {e}')

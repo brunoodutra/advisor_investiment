@@ -1,4 +1,4 @@
-FROM python:3.10-slim
+FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -14,7 +14,9 @@ WORKDIR /app
 COPY backend/AI/Classification/requirements.tflite.txt /tmp/requirements.tflite.txt
 
 RUN python -m pip install --upgrade pip && \
-    pip install --no-cache-dir -r /tmp/requirements.tflite.txt
+    pip install --no-cache-dir --prefer-binary \
+      --extra-index-url https://www.piwheels.org/simple \
+      -r /tmp/requirements.tflite.txt
 
 COPY backend /app/backend
 
@@ -23,5 +25,8 @@ WORKDIR /app/backend
 
 ENV MODEL_BACKEND=tflite
 ENV TFLITE_MODEL_DIR=/app/backend/AI/Classification/Experiments/Cryptos/models
+
+RUN apt-get update && apt-get install -y --no-install-recommends libopenblas0 libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
 
 CMD ["python", "-u", "AI/Classification/Real_Time_Inference/classification_in_produtction.py"]

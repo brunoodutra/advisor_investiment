@@ -1,10 +1,23 @@
-from keras.utils import Sequence
 import numpy as np
 import pandas as pd
-import tensorflow as tf
 from sklearn.utils import resample
 
-from CustomTrainLosses import CustomTrainLosses
+try:
+    from keras.utils import Sequence
+except Exception:
+    class Sequence:
+        """Base vazia quando o Keras não está instalado (inferência TFLite)."""
+
+try:
+    import tensorflow as tf
+except Exception:
+    tf = None
+
+try:
+    from CustomTrainLosses import CustomTrainLosses
+except Exception:
+    class CustomTrainLosses:
+        """Base vazia quando o treino Keras não está disponível."""
 from MarketIndicators import ComputIndicators
 from MarketDataCollector import scrapingHistoricalData
 
@@ -637,11 +650,11 @@ class FeaturesDataGenerator(ComputIndicators, DatasetProcessing, CustomTrainLoss
             # Transformar para formato 2D
             features_norm = np.transpose(features_norm, [0, 2, 1]).reshape(-1, self.lookback, self.features_length, 1)
 
-        # Convertendo features e y para tensores do TensorFlow
-        features = tf.convert_to_tensor(features, dtype=tf.float32)
-        features_norm = tf.convert_to_tensor(features_norm, dtype=tf.float32)
-        y_class = tf.convert_to_tensor(y_class, dtype=tf.float32)
-        y_regression = tf.convert_to_tensor(y_regression, dtype=tf.float32)
+        if tf is not None:
+            features = tf.convert_to_tensor(features, dtype=tf.float32)
+            features_norm = tf.convert_to_tensor(features_norm, dtype=tf.float32)
+            y_class = tf.convert_to_tensor(y_class, dtype=tf.float32)
+            y_regression = tf.convert_to_tensor(y_regression, dtype=tf.float32)
 
         if self.predict_type =="classification":
             return features_norm, y_class

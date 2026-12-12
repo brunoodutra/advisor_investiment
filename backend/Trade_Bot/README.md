@@ -30,6 +30,21 @@ A API **não envia ordens**. `POST /trade_bot/emergency_close` e `POST /trade_bo
 
 ## Modos
 
+Dois interruptores, independentes:
+
+| Interruptor | Onde | Padrão | Efeito |
+|---|---|---|---|
+| `TRADING_MODE` | `.env` | `PAPER` (fallback em `src/config.py` se a variável não existir) | `PAPER` simula. Qualquer outro valor exige chave da Binance e manda ordem real. |
+| `status` | `bot_settings.yaml`, depois `data/bot_config.json` | `paused` | `running` abre posição. `paused` não abre. A fila de comandos (close, emergency close) roda nos dois. |
+
+O container do bot **não** faz parte do `docker compose up` normal. Ele está no profile `bot`. Subir o container com `TRADING_MODE=REAL` deixa um processo com chave de verdade: pausado ele não abre trade novo, mas um toggle no dashboard passa para `running` e a próxima recomendação vira ordem. Por isso o padrão operacional é `PAPER` + `paused`. `REAL` é uma troca explícita no `.env`, com o bot ainda pausado, e só então o toggle.
+
+Na Raspberry o profile não entra no comando da API/inferência. Para subir o container:
+
+```bash
+docker compose --profile bot -f docker-compose.yml -f docker-compose.rpi.yml up -d trade_bot
+```
+
 ### Trading
 
 - `TRADING_MODE=PAPER` — sem ordens reais; SL/TP fecham quando o ticker cruza o preço; saldo em `data/paper_account.json`
