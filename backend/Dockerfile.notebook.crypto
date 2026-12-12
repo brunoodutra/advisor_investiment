@@ -1,39 +1,51 @@
-FROM nvidia/cuda:12.2.2-cudnn8-runtime-ubuntu22.04
+# Notebook GPU image for crypto experiments (RTX 50 / Blackwell CC 12.0).
+# CUDA/cuDNN come from tensorflow-cuda13[and-cuda]; do not mix with a full CUDA toolkit base.
+FROM ubuntu:24.04
 
+ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-#ENV PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV NVIDIA_VISIBLE_DEVICES=all
+ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility
+# Use tf-keras (Keras 2) so SavedModel dirs still load via tf.keras.models.load_model.
+ENV TF_USE_LEGACY_KERAS=1
 
-# 1. Instalar dependências do sistema + curl/ca-certificates PRIMEIRO
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3.10 \
+    python3.12 \
+    python3.12-dev \
     python3-pip \
-    python3.10-dev \
     curl \
     ca-certificates \
     libgomp1 \
     libstdc++6 \
     git \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -sf /usr/bin/python3.12 /usr/bin/python \
+    && ln -sf /usr/bin/python3.12 /usr/bin/python3
 
-# Instalar o uv usando o instalador oficial da Astral
 ADD https://astral.sh/uv/install.sh /uv-installer.sh
 RUN sh /uv-installer.sh && rm /uv-installer.sh
 ENV PATH="/root/.local/bin:$PATH"
 
-
-
 WORKDIR /workspace
 
-#COPY backend/AI/Classification/requirements.txt /tmp/requirements.txt
 COPY backend/AI/Classification/requirements.gpu.txt /tmp/requirements.gpu.txt
 
-# O uv instala os pacotes em poucos segundos e sem necessidade de cache na imagem
-RUN uv pip install --system --no-cache \
-   # -r /tmp/requirements.txt \
+# tf-keras depends on the CUDA-12 `tensorflow` wheel and overwrites tensorflow-cuda13.
+# Install deps, then force the CUDA-13 build back on top.
+RUN uv pip install --system --break-system-packages --no-cache \
     -r /tmp/requirements.gpu.txt \
     jupyterlab \
     ipykernel \
-    notebook
+    notebook \
+ && uv pip uninstall --system --break-system-packages tensorflow \
+ && uv pip install --system --break-system-packages --no-cache --reinstall --no-deps \
+    "tensorflow-cuda13==2.22.0"
+
+# Prefer the ptxas/libdevice shipped with the TensorFlow CUDA 13 wheels.
+ENV PATH="/usr/local/lib/python3.12/dist-packages/nvidia/cu13/bin:${PATH}"
+ENV XLA_FLAGS="--xla_gpu_cuda_data_dir=/usr/local/lib/python3.12/dist-packages/nvidia/cu13"
+ENV LD_LIBRARY_PATH="/usr/local/lib/python3.12/dist-packages/nvidia/cu13/lib:${LD_LIBRARY_PATH}"
 
 CMD ["jupyter", "lab", "--ip=0.0.0.0", "--port=8899", "--no-browser", "--allow-root", "--NotebookApp.token=", "--NotebookApp.password="]
