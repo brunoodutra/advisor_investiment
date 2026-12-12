@@ -1,7 +1,7 @@
-import { state } from './state.js?v=20260828a';
-import { ensureAuthReady, getSupabaseClient, isLoggedIn } from './auth.js?v=20261011auth';
-import { showNotification } from './ui.js?v=20261026p3';
-import { CONFIG } from './config.js?v=20260828a';
+import { state } from './state.js';
+import { ensureAuthReady, getSupabaseClient, isLoggedIn } from './auth.js';
+import { showNotification } from './ui.js';
+import { CONFIG } from './config.js';
 
 let alertsSchemaNotified = false;
 

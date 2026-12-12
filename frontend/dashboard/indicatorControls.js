@@ -1,4 +1,4 @@
-import { state } from './state.js?v=20260828a';
+import { state } from './state.js';
 
 /**
  * Toggle Moving Averages Panel visibility

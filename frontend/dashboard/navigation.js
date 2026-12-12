@@ -1,9 +1,9 @@
-import { CONFIG } from './config.js?v=20260828a';
-import { state } from './state.js?v=20260828a';
-import { fetchData } from './api.js?v=20261026p2';
-import { loadLightweightChart } from './chart.js?v=20260828a';
-import { loadCryptoRecommendation, showPage } from './ui.js?v=20261026p3';
-import { formatCurrency, formatLargeNumber, setImageWithFallback } from './utils.js?v=20260828a';
+import { CONFIG } from './config.js';
+import { state } from './state.js';
+import { fetchData } from './api.js';
+import { loadLightweightChart } from './chart.js';
+import { loadCryptoRecommendation, showPage } from './ui.js';
+import { formatCurrency, formatLargeNumber, setImageWithFallback } from './utils.js';
 
 /**
  * Shows the detailed view for a specific cryptocurrency.

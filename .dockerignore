@@ -7,3 +7,6 @@
 backend/Trade_Bot/logs/
 backend/Trade_Bot/data/
 backend/AI/Classification/Real_Time_Inference/Recommendations/
+**/.env.*
+**/node_modules
+frontend/dist

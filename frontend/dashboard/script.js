@@ -1,16 +1,16 @@
-import { CONFIG } from './config.js?v=20260828a';
-import { state } from './state.js?v=20260828a';
-import { normalizeUpdateIntervalMs } from './utils.js?v=20260828a';
-import { fetchCryptoData, fetchFearGreedIndex, fetchGlobalData, fetchMarketExitData } from './api.js?v=20261026p2';
-import { renderCryptoCards, showPage, toggleTheme, toggleViewMode, preloadRecommendations, showCryptoDetail, showNotification, renderBookVerdict } from './ui.js?v=20261026p3';
-import { changeCrypto, changeTimeframe, home_dashboard, loadLightweightChart, openSettings, resetSettings, saveSettings, toggleRuler, showRulerInfo, clearRuler } from './chart.js?v=20261026rec';
-import { renderMarketExitCard, showMarketExitPage } from './marketExit.js?v=20261026p2';
-import { toggleMAPanel, applyMASettings, clearAllMA, handlePeriodCheckboxChange, updateMAToggleButtonState, toggleMovingAverages, toggleFibonacci, toggleRSI, toggleMACD } from './indicatorControls.js?v=20260828a';
-import { initAuth, wireAuthUI, requireAuthThenNavigate } from './auth.js?v=20261011auth';
-import { loadUserSettings } from './userSettings.js?v=20260828a';
-import { refreshAlerts, wireAlertsUI } from './alerts.js?v=20260828a';
-import { initAIChat } from './chat.js?v=20260920trace';
-import { renderTradeBotCard, showTradeBotPage, loadTradeBotDashboardPage } from './tradeBotDashboard.js?v=20261028desk';
+import { CONFIG } from './config.js';
+import { state } from './state.js';
+import { normalizeUpdateIntervalMs } from './utils.js';
+import { fetchCryptoData, fetchFearGreedIndex, fetchGlobalData, fetchMarketExitData } from './api.js';
+import { renderCryptoCards, showPage, toggleTheme, toggleViewMode, preloadRecommendations, showCryptoDetail, showNotification, renderBookVerdict } from './ui.js';
+import { changeCrypto, changeTimeframe, home_dashboard, loadLightweightChart, openSettings, resetSettings, saveSettings, toggleRuler, showRulerInfo, clearRuler } from './chart.js';
+import { renderMarketExitCard, showMarketExitPage } from './marketExit.js';
+import { toggleMAPanel, applyMASettings, clearAllMA, handlePeriodCheckboxChange, updateMAToggleButtonState, toggleMovingAverages, toggleFibonacci, toggleRSI, toggleMACD } from './indicatorControls.js';
+import { initAuth, wireAuthUI, requireAuthThenNavigate } from './auth.js';
+import { loadUserSettings } from './userSettings.js';
+import { refreshAlerts, wireAlertsUI } from './alerts.js';
+import { initAIChat } from './chat.js';
+import { renderTradeBotCard, showTradeBotPage, loadTradeBotDashboardPage } from './tradeBotDashboard.js';
 
 let userSettingsSchemaNotified = false;
 

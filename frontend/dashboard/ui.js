@@ -1,8 +1,8 @@
-import { CONFIG } from './config.js?v=20260828a';
-import { state } from './state.js?v=20260828a';
-import { fetchRecommendation, fetchTargetStop, fetchData, fetchCryptoData, fetchSpecificRecommendation, fetchSentimentAnalysis, fetchCryptoNews } from './api.js?v=20261026p2';
-import { loadLightweightChart} from './chart.js?v=20261026rec';
-import { formatCurrency, formatLargeNumber, getIconUrls, setImageWithFallback } from './utils.js?v=20260828a';
+import { CONFIG } from './config.js';
+import { state } from './state.js';
+import { fetchRecommendation, fetchTargetStop, fetchData, fetchCryptoData, fetchSpecificRecommendation, fetchSentimentAnalysis, fetchCryptoNews } from './api.js';
+import { loadLightweightChart} from './chart.js';
+import { formatCurrency, formatLargeNumber, getIconUrls, setImageWithFallback } from './utils.js';
 
 function isCryptoLocked(cryptoId) {
     if (state.auth?.user) return false;

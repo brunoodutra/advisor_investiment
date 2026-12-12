@@ -1,8 +1,8 @@
-import { CONFIG } from './config.js?v=20260828a';
-import { state } from './state.js?v=20260828a';
-import { calculateMarketExitScore } from './marketExit.js?v=20261026p2';
-import { formatLargeNumber, formatCurrency } from './utils.js?v=20260828a';
-import { updateGauge, updateMarketExitCard, renderCryptoCards } from './ui.js?v=20261026p3';
+import { CONFIG } from './config.js';
+import { state } from './state.js';
+import { calculateMarketExitScore } from './marketExit.js';
+import { formatLargeNumber, formatCurrency } from './utils.js';
+import { updateGauge, updateMarketExitCard, renderCryptoCards } from './ui.js';
 
 export function tradeBotAuthHeaders(extra = {}) {
     const headers = { Accept: 'application/json', ...extra };

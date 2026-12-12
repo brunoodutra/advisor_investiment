@@ -3,16 +3,17 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        # Defina no .env da raiz (anon/publishable key apenas).
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
     ports:
       - "8080:80"
     restart: unless-stopped
     depends_on:
       api:
         condition: service_healthy
-    # Bind mount WSL→Docker Desktop chega vazio e esconde o COPY da imagem (GET / = 403).
-    # Para live-edit, habilite WSL Integration no Docker Desktop e descomente:
-    # volumes:
-    #   - ./frontend/:/usr/share/nginx/html/:ro
+    # Para live-edit use o dev server do Vite (cd frontend && npm run dev), não bind mount.
   api:
     build:
       context: .

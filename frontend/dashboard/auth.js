@@ -1,6 +1,6 @@
-import { state } from './state.js?v=20260828a';
-import { showPage } from './ui.js?v=20261026p3';
-import { clearSupabaseConfig, getSupabaseConfig, setSupabaseConfig } from './supabaseRuntimeConfig.js?v=20260828a';
+import { state } from './state.js';
+import { showPage } from './ui.js';
+import { clearSupabaseConfig, getSupabaseConfig, setSupabaseConfig } from './supabaseRuntimeConfig.js';
 
 let supabase = null;
 let authReadyResolve = null;
@@ -105,7 +105,7 @@ export async function initAuth() {
     }
 
     try {
-        const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+        const { createClient } = await import('@supabase/supabase-js');
         supabase = createClient(cfg.url, cfg.anonKey, {
             auth: {
                 persistSession: true,

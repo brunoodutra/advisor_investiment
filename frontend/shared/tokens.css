@@ -1,0 +1,43 @@
+/* Tokens unificados (landing = referência de marca). Ver specs/frontend/00-roadmap.md §6. */
+:root {
+    color-scheme: dark;
+
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-2: #1c2128;
+    --border: #30363d;          /* decorativa (separadores) */
+    --border-strong: #6e7681;   /* bordas de controles (>= 3:1) */
+    --text: #f0f3f6;
+    --text-muted: #8b949e;
+
+    --accent: #d7ae58;          /* latão da landing: CTA, foco, marca */
+    --on-accent: #0d1117;
+    --focus: var(--accent);
+
+    --profit: #3fb950;
+    --loss: #f85149;
+    --warn: #d29922;
+    --danger-solid: #b62324;
+    --success-solid: #2ea043;
+
+    --font-ui: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+    --text-xs: 0.6875rem;
+    --text-sm: 0.75rem;
+    --text-md: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.25rem;
+    --text-xl: 1.5rem;
+
+    --radius-none: 0;
+    --radius-control: 4px;
+    --radius-modal: 8px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+}

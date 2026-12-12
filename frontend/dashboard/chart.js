@@ -1,10 +1,10 @@
-import { CONFIG } from './config.js?v=20260828a';
-import { state } from './state.js?v=20260828a';
-import { fetchCandlestickData, fetchRecommendationHistory } from './api.js?v=20261026p2';
-import { IndicatorsManager } from './indicators.js?v=20260828a';
-import { createRecommendationMarkers, debounce, normalizeTimeToCandle, updateCandleData, formatCurrency, normalizeUpdateIntervalMs } from './utils.js?v=20261026rec';
-import { showPage, loadCryptoRecommendation, loadCryptoSentiment, showRecommendationTooltip, showNotification } from './ui.js?v=20261026p3';
-import { saveUserSettings } from './userSettings.js?v=20260828a';
+import { CONFIG } from './config.js';
+import { state } from './state.js';
+import { fetchCandlestickData, fetchRecommendationHistory } from './api.js';
+import { IndicatorsManager } from './indicators.js';
+import { createRecommendationMarkers, debounce, normalizeTimeToCandle, updateCandleData, formatCurrency, normalizeUpdateIntervalMs } from './utils.js';
+import { showPage, loadCryptoRecommendation, loadCryptoSentiment, showRecommendationTooltip, showNotification } from './ui.js';
+import { saveUserSettings } from './userSettings.js';
 
 const darkThemeOptions = {
     chart: {

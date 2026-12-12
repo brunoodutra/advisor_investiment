@@ -25,7 +25,7 @@ function readSymbolsFromConfig() {
  * @returns {string} Absolute path to assets/icons directory.
  */
 function ensureIconsDir() {
-  const iconsDir = path.resolve(__dirname, '..', 'assets', 'icons');
+  const iconsDir = path.resolve(__dirname, '..', '..', 'public', 'dashboard', 'assets', 'icons');
   fs.mkdirSync(iconsDir, { recursive: true });
   return iconsDir;
 }

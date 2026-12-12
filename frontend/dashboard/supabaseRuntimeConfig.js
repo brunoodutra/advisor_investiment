@@ -2,9 +2,9 @@ const STORAGE_URL_KEY = 'SUPABASE_URL';
 const STORAGE_ANON_KEY_KEY = 'SUPABASE_ANON_KEY';
 
 function getFileSupabaseConfig() {
-    const cfg = window.SUPABASE_LOCAL_CONFIG || {};
-    const url = (cfg.url || '').trim();
-    const anonKey = (cfg.anonKey || '').trim();
+    // Injetado no build/dev pelo Vite (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).
+    const url = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
     return { url, anonKey };
 }
 

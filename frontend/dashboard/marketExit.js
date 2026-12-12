@@ -4,10 +4,10 @@
  * Versão 2.0 - Otimizado: cache compartilhado + deduplicação de chamadas
  */
 
-import { CONFIG } from './config.js?v=20260828a';
-import { state } from './state.js?v=20260828a';
-import { fetchData } from './api.js?v=20261026p2';
-import { formatLargeNumber, formatCurrency } from './utils.js?v=20260828a';
+import { CONFIG } from './config.js';
+import { state } from './state.js';
+import { fetchData } from './api.js';
+import { formatLargeNumber, formatCurrency } from './utils.js';
 
 function unavailableIndicator(description = 'Dados indisponíveis') {
     return { value: null, score: null, trend: 'unknown', description };

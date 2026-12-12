@@ -1,5 +1,5 @@
-import { fetchTradeBotDashboard, fetchTradeBotConfig, saveTradeBotConfig, toggleTradeBotStatus, emergencyCloseTradeBot, closeTradeBotPosition, fetchCandlestickData } from './api.js?v=20261026p2';
-import { showPage, showNotification } from './ui.js?v=20261026p3';
+import { fetchTradeBotDashboard, fetchTradeBotConfig, saveTradeBotConfig, toggleTradeBotStatus, emergencyCloseTradeBot, closeTradeBotPosition, fetchCandlestickData } from './api.js';
+import { showPage, showNotification } from './ui.js';
 
 let cumulativeChart = null;
 let historyPnlChart = null;
