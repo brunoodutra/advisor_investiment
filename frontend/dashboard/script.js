@@ -16,8 +16,8 @@ let userSettingsSchemaNotified = false;
 
 document.addEventListener('DOMContentLoaded', function() {
     loadSettingsFromStorage();
-    bootDashboardSurfaces();
     wireDashboardChrome();
+    // Sessão primeiro: evita piscar o modo demonstração (só BTC) para quem já está logado.
     void bootSessionLayer();
 });
 
@@ -46,6 +46,14 @@ function bootDashboardSurfaces() {
 }
 
 async function bootSessionLayer() {
+    // A sessão vem do armazenamento local (rápido); o limite evita travar a tela se a rede falhar.
+    await Promise.race([initAuth(), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    wireAuthUI();
+    wireDemoUnlockUI();
+    updateDemoLockUI();
+
+    bootDashboardSurfaces();
+
     window.addEventListener('auth:changed', async () => {
         await hydrateSettingsFromUser();
         await refreshAlerts();
@@ -53,10 +61,6 @@ async function bootSessionLayer() {
         fetchCryptoData();
     });
 
-    await initAuth();
-    wireAuthUI();
-    wireDemoUnlockUI();
-    updateDemoLockUI();
     await hydrateSettingsFromUser();
     await refreshAlerts();
     wireAlertsUI();
@@ -112,7 +116,10 @@ console.log('🔧 Functions available globally:', {
 
     // Add event listeners
     document.getElementById('nav-dashboard').addEventListener('click', () => home_dashboard());
-    document.getElementById('nav-trade-bot').addEventListener('click', () => showTradeBotPage());
+    document.getElementById('nav-trade-bot').addEventListener('click', () => {
+        if (!state.auth?.user) return goToLogin('dashboard');
+        showTradeBotPage();
+    });
     document.getElementById('nav-portfolio').addEventListener('click', () => requireAuthThenNavigate('portfolio'));
     document.getElementById('nav-alerts').addEventListener('click', async () => {
         showPage('alerts');
@@ -236,7 +243,13 @@ function initMobileNav() {
 function updateDemoLockUI() {
     const banner = document.getElementById('demo-lock-banner');
     if (!banner) return;
-    banner.style.display = state.auth?.user ? 'none' : 'block';
+    const loggedIn = Boolean(state.auth?.user);
+    banner.style.display = loggedIn ? 'none' : 'block';
+    // Trade Bot é do operador: não aparece para quem não está logado.
+    ['nav-trade-bot', 'nav-trade-bot-mobile', 'trade-bot-card-container'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = loggedIn ? '' : 'none';
+    });
 }
 
 function wireDemoUnlockUI() {

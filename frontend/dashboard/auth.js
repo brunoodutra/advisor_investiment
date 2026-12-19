@@ -100,10 +100,11 @@ export function wireAuthUI() {
     for (const suffix of ['', '-mobile']) {
         document.getElementById(`auth-login-btn${suffix}`)?.addEventListener('click', () => goToLogin(state.currentPage));
         document.getElementById(`auth-logout-btn${suffix}`)?.addEventListener('click', async () => {
+            if (loggingOut) return;
             loggingOut = true;
             await signOut();
-            loggingOut = false;
-            showPage('dashboard');
+            // Recarrega na landing: zera todo o estado em memória (dados, polling, cache do usuário).
+            location.replace('/');
         });
     }
 

@@ -34,8 +34,16 @@ export async function signOut() {
     if (!client) return { ok: true };
     try {
         const { error } = await client.auth.signOut();
-        return error ? { ok: false, error } : { ok: true };
+        if (!error) return { ok: true };
+        // Sem rede ou token já inválido: encerra ao menos a sessão deste navegador.
+        await client.auth.signOut({ scope: 'local' });
+        return { ok: true };
     } catch (error) {
-        return { ok: false, error };
+        try {
+            await client.auth.signOut({ scope: 'local' });
+            return { ok: true };
+        } catch {
+            return { ok: false, error };
+        }
     }
 }
