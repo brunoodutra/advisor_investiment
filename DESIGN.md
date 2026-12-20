@@ -1,63 +1,44 @@
 ---
-name: Trade Bot Operator Desk
-description: Private operator blotter for CryptoDash Pro Trade Bot — open risk, last closes, and equity in the first viewport; commands as chrome.
+name: CryptoDash Pro
+description: Sistema visual unificado (landing como referência de marca). Tokens em frontend/shared/tokens.css.
 colors:
-  ground: "#0d1117"
-  panel: "#161b22"
-  panel-2: "#1c2128"
-  hair: "#30363d"
-  ink: "#f0f3f6"
-  muted: "#8b949e"
-  run: "#238636"
-  run-hi: "#3fb950"
-  danger: "#da3633"
-  danger-hi: "#f85149"
-  caution: "#d29922"
-  focus: "#58a6ff"
+  bg: "#0d1117"
+  surface: "#161b22"
+  surface-2: "#1c2128"
+  border: "#30363d"
+  border-strong: "#6e7681"
+  text: "#f0f3f6"
+  text-muted: "#8b949e"
+  accent: "#d7ae58"
+  on-accent: "#0d1117"
+  profit: "#3fb950"
+  loss: "#f85149"
+  warn: "#d29922"
+  danger-solid: "#b62324"
 typography:
-  body:
-    fontFamily: "Sora, system-ui, sans-serif"
-    fontSize: "0.95rem"
-    fontWeight: 400
-    lineHeight: 1.4
-  headline:
-    fontFamily: "Sora, system-ui, sans-serif"
-    fontSize: "1.15rem"
-    fontWeight: 600
-    letterSpacing: "-0.02em"
-  mono:
-    fontFamily: "IBM Plex Mono, ui-monospace, monospace"
-    fontWeight: 600
-  scale:
-    label: "0.6875rem"
-    ui: "0.75rem"
-    compact: "0.85rem"
-    body: "0.95rem"
-    headline: "1.15rem"
-    lead: "1.35rem"
+  ui: "Archivo Variable (eixo de largura nos títulos)"
+  numbers: "IBM Plex Mono, tabular-nums"
+  scale: ["0.6875rem", "0.75rem", "0.875rem", "1rem", "1.25rem", "1.5rem"]
 rounded:
-  none: "0"
-  mark: "1px"
-spacing:
-  page: "1rem 1.25rem 2.5rem"
-  panel: "0.9rem 1rem 1rem"
-  desk-gap: "1rem"
-components:
-  status-bar: Slim bar with lamp, name, status pill, PAPER/REAL badge, RUN / Fechar Tudo / Configurar as chrome
-  kpi-strip: Four lead cells — open P&L, invested, realized, today — hairline grid; extra metrics behind Mais métricas
-  open-panel: Primary blotter — compact roster; detail only after a row is selected
-  recent-feed: Last closed cycles BUY→SELL with reason and signed P&L
-  equity-panel: Chart dock under recent feed — Equity / Drawdown / P&L diário one-click switch
-  more-tabs: Histórico, Desempenho, Mercado, Roster, Logs
-named_rules:
-  - Open positions, last closes, and a chart live in the first viewport; never bury opens or equity behind a tab as the only path
-  - Side on closed trades is a cycle (BUY→SELL), not a lone BUY badge
-  - Color only for P&L sign, BUY/SELL legs, run/pause/error status, and the operating-mode badge; losses and wins also carry a signed number and LUCRO/PREJUÍZO
-  - Operating mode (PAPER/REAL · SPOT/FUTUROS) is always visible in the fascia, sourced from the API's environment block; REAL is danger-colored, PAPER is caution, unknown says "Modo —" instead of guessing
-  - Destructive commands (Fechar Tudo, per-symbol close) confirm in-skin with position count, exposure, open P&L and resulting state — never native confirm()
-  - Command outcomes persist as dismissible banners in Logs; toasts are ephemeral only
-  - Flat panels and 1px hairlines — no industrial bevels, glass, or mushroom e-stop costume
-  - Keep every existing JS ID (controls, KPIs, tables, charts, modals)
-scope: "#trade-bot-page only; rest of CryptoDash unchanged"
-replaces: Trade Bot HMI
+  table-kpi: "0"
+  control: "4px"
+  modal: "8px"
+spacing: [4, 8, 12, 16, 24, 32]
 ---
+
+# Regras
+
+- Latão só em ação principal, foco e marca.
+- Cor semântica só para P&L, estado do bot e modo. P&L sempre com sinal e seta, nunca só cor.
+- Painéis planos com separadores de 1px; sem gradiente, sombra decorativa ou estética industrial.
+- Modo PAPER/REAL sempre visível, vindo da API; desconhecido mostra "Modo —".
+- Comando destrutivo, ou ligar o bot em REAL, confirma no próprio site com ambiente, posições e valores. Pausar nunca pede confirmação.
+- Estados obrigatórios: carregando, vazio (ensina o que vai aparecer), erro com "Tentar de novo", dado antigo, sem acesso.
+- Nunca exibir dado fictício como se fosse real.
+
+# Telas
+
+- **/login**: duas colunas (marca e formulário); uma no mobile.
+- **Trade Bot**: barra de estado; 4 KPIs; posições, fechamentos e evolução na primeira dobra; abas Diagnóstico, Histórico e Logs, com período compartilhado.
+- **Landing**: mantém o visual próprio; é a referência de marca.
+- **Demais telas do dashboard**: ainda no visual antigo (F3/F4).

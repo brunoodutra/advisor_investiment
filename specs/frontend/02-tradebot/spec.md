@@ -1,6 +1,6 @@
 # Spec 02 — Tela do Trade Bot (redesenho)
 
-Status: rascunho · Depende de: [00-roadmap](../00-roadmap.md) §6 (tokens) e [01-auth](../01-auth/spec.md) (concluída)
+Status: implementada (aguardando teste do operador) · Depende de: [00-roadmap](../00-roadmap.md) §6 (tokens) e [01-auth](../01-auth/spec.md) (concluída)
 
 ## Contexto
 A tela está em `frontend/dashboard/index.html` (`#trade-bot-page`, ~560 linhas de HTML), `tradeBotDashboard.js` (1.828 linhas) e `tradebot-hmi.css` (1.206 linhas). O `DESIGN.md` já descreve um "Operator Desk" (blotter plano, hairlines, cor só para P&L e status), mas a implementação acumulou peças: faixa de status com lâmpada e botão de emergência em estilo industrial, 7 "readouts", 8 "wells", 8 abas, 8 KPIs avançados, heatmap, timeline, 4 gráficos e 3 modais. Resultado relatado: tela "horrível" e pesada.
@@ -62,7 +62,12 @@ Uma tela única, legível em 5 segundos: **o que está aberto, quanto estou arri
 - **Ocultar a tela não protege os dados.** `GET /trade_bot/dashboard` e `/config` são abertos, e os `POST` ficam abertos se o token não estiver definido no servidor. A proteção real (validar o JWT do Supabase e o plano na API, inclusive nos `GET`) pertence à **F7** e deve ser feita antes de abrir o site para outros usuários.
 - O token do operador hoje vive no navegador (`localStorage`/query). Aceitável para um único operador; não serve para multiusuário.
 
-## Questões abertas
-1. Quais abas atuais você usa de fato (Histórico, Desempenho, Mercado, Roster, Logs)? As que não usa saem.
-2. Quer ver o bot pausar/ligar com confirmação, ou só Fechar tudo?
-3. Existe algum print ou referência visual que você ache boa para essa tela?
+## Decisões (2026-12-20, revisão de UX e advisor)
+- Abas: **Diagnóstico, Histórico, Logs**. "Roster" (duplicava as posições) e "Mercado" (exibia dados fictícios quando a API não respondia) foram removidas.
+- Diagnóstico responde perguntas: ganho, ativos, motivos de saída, risco, stop (em R) e horários. Sharpe/Sortino removidos (nunca eram calculados). Razões só a partir de 20 fechamentos; horários, de 30.
+- Período (7/30/90/tudo) compartilhado entre Diagnóstico e Histórico.
+- Confirmação: fechar tudo, fechar um ativo e ligar em REAL. Pausar não confirma.
+- A configuração não altera mais o estado ligado/pausado (isso é só na barra).
+
+## Paridade: o que deixou de existir
+Busca/filtro de posições abertas; minigráfico na linha (está no detalhe); tempo ligado; perfil/estratégia no cabeçalho; busca textual no histórico (há filtro por ativo); filtro de nível nos logs; heatmap mensal (trocado por dia × horário); painel de mercado.
