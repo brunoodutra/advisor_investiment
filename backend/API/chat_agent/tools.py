@@ -3,7 +3,12 @@ from typing import Any, Dict, List, Optional
 from API.news_scraper import get_crypto_news as _fetch_crypto_news
 from API.news_scraper import get_sentiment_analysis_payload
 
+from contextvars import ContextVar
+
 ALWAYS_ALLOWED_TOOLS = {"get_trade_bot_summary"}
+# Tools com dados privados do operador: só disponíveis quando a requisição trouxe o token válido.
+OPERATOR_ONLY_TOOLS = {"get_trade_bot_summary"}
+operator_session: ContextVar[bool] = ContextVar("operator_session", default=False)
 NEWS_LIMIT = 5
 HISTORY_LIMIT = 20
 KNOWN_CRYPTOS = ("BTC", "ETH", "SOL", "ADA", "XRP")
@@ -180,6 +185,8 @@ def normalize_crypto(value: Optional[str]) -> Optional[str]:
 
 def get_openai_tools(allowed_tools: Optional[List[str]] = None) -> List[Dict[str, Any]]:
     allowed = set(allowed_tools or []) | set(ALWAYS_ALLOWED_TOOLS)
+    if not operator_session.get():
+        allowed -= OPERATOR_ONLY_TOOLS
     tools = []
     for spec in TOOL_DEFINITIONS:
         name = ((spec.get("function") or {}).get("name") or "")
@@ -406,6 +413,8 @@ def get_market_context(context: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def _is_tool_allowed(name: str, allowed_tools: List[str]) -> bool:
+    if name in OPERATOR_ONLY_TOOLS and not operator_session.get():
+        return False
     if name in ALWAYS_ALLOWED_TOOLS:
         return True
     return name in allowed_tools

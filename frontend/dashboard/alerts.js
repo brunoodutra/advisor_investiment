@@ -2,6 +2,7 @@ import { state } from './state.js';
 import { ensureAuthReady, getSupabaseClient, isLoggedIn } from './auth.js';
 import { showNotification } from './ui.js';
 import { CONFIG } from './config.js';
+import { escapeHtml } from './utils.js';
 
 let alertsSchemaNotified = false;
 
@@ -67,11 +68,11 @@ function renderAlerts() {
             <div class="flex items-center justify-between py-3 border-b border-gray-700">
                 <div>
                     <div class="font-semibold">${formatCondition(a)}</div>
-                    <div class="text-xs text-gray-400">${enabled ? 'Ativo' : 'Pausado'}${a.note ? ` • ${a.note}` : ''}</div>
+                    <div class="text-xs text-gray-400">${enabled ? 'Ativo' : 'Pausado'}${a.note ? ` • ${escapeHtml(a.note)}` : ''}</div>
                 </div>
                 <div class="flex items-center space-x-2">
-                    <button class="nav-btn" data-alert-toggle="${a.id}">${enabled ? 'Pausar' : 'Ativar'}</button>
-                    <button class="nav-btn" data-alert-delete="${a.id}">Excluir</button>
+                    <button class="nav-btn" data-alert-toggle="${escapeHtml(a.id)}">${enabled ? 'Pausar' : 'Ativar'}</button>
+                    <button class="nav-btn" data-alert-delete="${escapeHtml(a.id)}">Excluir</button>
                 </div>
             </div>
         `;

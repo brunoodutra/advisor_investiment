@@ -3,7 +3,7 @@ import { state } from './state.js';
 import { fetchRecommendation, fetchTargetStop, fetchData, fetchCryptoData, fetchSpecificRecommendation, fetchSentimentAnalysis, fetchCryptoNews } from './api.js';
 import { loadLightweightChart} from './chart.js';
 import { goToLogin } from './authRedirect.js';
-import { formatCurrency, formatLargeNumber, getIconUrls, setImageWithFallback } from './utils.js';
+import { safeHttpUrl, formatCurrency, formatLargeNumber, getIconUrls, setImageWithFallback } from './utils.js';
 
 function isCryptoLocked(cryptoId) {
     if (state.auth?.user) return false;
@@ -192,7 +192,7 @@ function createSentimentNewsHtml(newsItems = [], topNews = []) {
                 <ul class="sentiment-news-list text-sm text-gray-300">
                     ${newsItems.slice(0, 5).map(item => {
                         const title = escapeHtml(item?.title || 'Sem título');
-                        const url = String(item?.url || '').trim();
+                        const url = safeHttpUrl(item?.url);
                         const source = escapeHtml(item?.source || '');
                         const meta = source ? `<span class="text-xs text-gray-500"> · ${source}</span>` : '';
                         if (url) {
@@ -974,8 +974,8 @@ export async function showRecommendationTooltip(recommendation, x, y) {
             <div style="font-weight: bold; color: #63b3ed;">Detalhes do Sinal Histórico</div>
             <button id="close-tooltip-btn" style="background: #e53e3e; border: none; color: white; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;">×</button>
         </div>
-        <div><strong>Sinal:</strong> <span style="color: ${isAction && (recType.includes('buy') || recType.includes('compra')) ? '#10b981' : '#ef4444'};">${recommendation.recommendation}</span></div>
-        <div><strong>Data:</strong> ${recDate}</div>
+        <div><strong>Sinal:</strong> <span style="color: ${isAction && (recType.includes('buy') || recType.includes('compra')) ? '#10b981' : '#ef4444'};">${escapeHtml(recommendation.recommendation)}</span></div>
+        <div><strong>Data:</strong> ${escapeHtml(recDate)}</div>
     `;
 
     if (specificData) {

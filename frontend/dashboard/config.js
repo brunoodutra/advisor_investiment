@@ -1,36 +1,54 @@
-function getRecommendationsBase() {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get('recommendationsBase');
-    if (fromQuery) return fromQuery;
+// Segurança: a base da API recebe o token do operador em cada requisição. Por isso ela NUNCA
+// pode vir de parâmetro de URL ou do localStorage em produção (um link malicioso
+// "?recommendationsBase=https://evil" capturaria o token). Overrides existem só no dev server.
+function isDevBuild() {
+    return Boolean(import.meta.env.DEV);
+}
 
-    const fromStorage = window.localStorage.getItem('recommendationsBase');
-    if (fromStorage) return fromStorage;
+function devOverride(name) {
+    if (!isDevBuild()) return '';
+    const fromQuery = new URLSearchParams(window.location.search).get(name);
+    return fromQuery || window.localStorage.getItem(name) || '';
+}
+
+function getRecommendationsBase() {
+    const override = devOverride('recommendationsBase');
+    if (override) return override;
+
+    const fromEnv = String(import.meta.env.VITE_RECOMMENDATIONS_API_BASE || '').trim();
+    if (fromEnv) return fromEnv;
 
     const host = window.location.hostname;
     const isLocal = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local');
-    //if (isLocal) return 'http://127.0.0.1:8000';
-    if (isLocal) return 'http://192.168.15.25:8000';
+    if (isLocal) return 'http://127.0.0.1:8000';
     return '/api/reco';
 }
 
 function getChatBase() {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get('chatBase');
-    if (fromQuery) return fromQuery;
-
-    const fromStorage = window.localStorage.getItem('chatBase');
-    if (fromStorage) return fromStorage;
-
-    return getRecommendationsBase();
+    return devOverride('chatBase') || getRecommendationsBase();
 }
 
+const TOKEN_STORAGE_KEY = 'TRADE_BOT_API_TOKEN';
+
+/**
+ * Token do operador. Aceita entrega única por "#tradeBotToken=..." (fragmento não vai para
+ * servidores nem Referer) e o remove da URL na hora. Query string não é aceita (vaza em
+ * histórico, logs e Referer).
+ */
 function getTradeBotToken() {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get('tradeBotToken');
-    if (fromQuery) return fromQuery;
-    const fromStorage = window.localStorage.getItem('TRADE_BOT_API_TOKEN');
-    if (fromStorage) return fromStorage;
-    return '';
+    try {
+        const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const fromHash = hash.get('tradeBotToken');
+        if (fromHash) {
+            window.localStorage.setItem(TOKEN_STORAGE_KEY, fromHash.trim());
+            hash.delete('tradeBotToken');
+            const rest = hash.toString();
+            history.replaceState(null, '', `${window.location.pathname}${window.location.search}${rest ? `#${rest}` : ''}`);
+        }
+        return window.localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+    } catch {
+        return '';
+    }
 }
 
 export const CONFIG = {

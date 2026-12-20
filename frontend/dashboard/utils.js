@@ -284,3 +284,23 @@ export function setImageWithFallback(imgEl, symbol) {
     imgEl.onerror = onErr;
     imgEl.src = local;
 }
+
+/** Escapa texto para uso seguro em HTML (conteúdo e atributos entre aspas). */
+export function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/** Aceita só URLs http(s); bloqueia javascript:, data: etc. Retorna '' se inválida. */
+export function safeHttpUrl(value) {
+    try {
+        const u = new URL(String(value || '').trim());
+        return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '';
+    } catch {
+        return '';
+    }
+}

@@ -23,7 +23,7 @@ function setKpiText(id, text) {
  * @param {string|string[]} url The URL (or fallback list) to fetch data from.
  * @param {string|null} cacheKey The key to use for caching the data.
  * @param {number} cacheDuration The duration in milliseconds to cache the data.
- * @param {{ timeoutMs?: number }} [options]
+ * @param {{ timeoutMs?: number, headers?: Record<string,string> }} [options]
  * @returns {Promise<any|null>} A promise that resolves to the fetched data or null if an error occurs.
  */
 export async function fetchData(url, cacheKey = null, cacheDuration = 3000, options = {}) {
@@ -48,7 +48,7 @@ export async function fetchData(url, cacheKey = null, cacheDuration = 3000, opti
             try {
                 const response = await fetch(u, {
                     method: 'GET',
-                    headers: { Accept: 'application/json' },
+                    headers: options.headers || { Accept: 'application/json' },
                     signal: controller.signal
                 });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -360,7 +360,8 @@ export async function fetchTradeBotDashboard() {
         const data = await fetchData(
             `${CONFIG.apis.recommendations}/trade_bot/dashboard`,
             'trade_bot_dashboard',
-            5000
+            5000,
+            { headers: tradeBotAuthHeaders() }
         );
         return data;
     } catch (error) {
@@ -373,7 +374,7 @@ export async function fetchTradeBotConfig() {
     try {
         const response = await fetch(`${CONFIG.apis.recommendations}/trade_bot/config`, {
             method: 'GET',
-            headers: { 'Accept': 'application/json' }
+            headers: tradeBotAuthHeaders()
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return await response.json();

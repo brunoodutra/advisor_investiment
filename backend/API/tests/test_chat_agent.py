@@ -131,7 +131,8 @@ class ChatAgentToolsTests(unittest.TestCase):
         tools = get_openai_tools(["get_recommendation"])
         names = [t["function"]["name"] for t in tools]
         self.assertIn("get_recommendation", names)
-        self.assertIn("get_trade_bot_summary", names)
+        # Dados do bot são privados: só aparecem para sessões de operador (ver test_security.py).
+        self.assertNotIn("get_trade_bot_summary", names)
         self.assertNotIn("get_crypto_news", names)
 
     def test_list_latest_recommendations_filters_sell(self):

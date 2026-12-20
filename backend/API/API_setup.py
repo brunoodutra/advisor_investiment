@@ -8,6 +8,8 @@ import os
 import asyncio
 import json
 import time
+import hmac
+import threading
 import pandas as pd
 from pathlib import Path
 from collections import Counter, defaultdict
@@ -169,8 +171,29 @@ _frontend_origins = list(dict.fromkeys(
     ]
 ))
 _trade_bot_api_token = (os.getenv("TRADE_BOT_API_TOKEN") or "").strip()
+# Escape explícito só para desenvolvimento local. Em produção o token é obrigatório (fail-closed).
+_allow_unauthenticated = (os.getenv("TRADE_BOT_ALLOW_UNAUTHENTICATED") or "").strip().lower() in ("1", "true", "yes")
 if not _trade_bot_api_token:
-    print("[API] Warning: TRADE_BOT_API_TOKEN não definido. POST /trade_bot/* permanece aberto.")
+    if _allow_unauthenticated:
+        print("[API] AVISO: TRADE_BOT_ALLOW_UNAUTHENTICATED ativo e sem TRADE_BOT_API_TOKEN. /trade_bot/* ABERTO. Não use em produção.")
+    else:
+        print("[API] TRADE_BOT_API_TOKEN não definido: /trade_bot/* e as tools privadas do chat ficam BLOQUEADAS.")
+
+
+def _provided_operator_token(request: Request) -> str:
+    provided = request.headers.get("x-trade-bot-token") or ""
+    auth = request.headers.get("authorization") or ""
+    if not provided and auth.lower().startswith("bearer "):
+        provided = auth[7:].strip()
+    return provided
+
+
+def _is_operator(request: Request) -> bool:
+    """True se a requisição traz o token do operador (comparação em tempo constante)."""
+    if not _trade_bot_api_token:
+        return _allow_unauthenticated
+    provided = _provided_operator_token(request)
+    return bool(provided) and hmac.compare_digest(provided.encode(), _trade_bot_api_token.encode())
 
 
 def _cors_headers_for(request: Request) -> dict:
@@ -196,19 +219,58 @@ app.add_middleware(
 @app.middleware("http")
 async def protect_trade_bot_mutations(request: Request, call_next):
     path = request.url.path
-    if path.startswith("/trade_bot") and request.method not in ("GET", "HEAD", "OPTIONS"):
-        if _trade_bot_api_token:
-            provided = request.headers.get("x-trade-bot-token") or ""
-            auth = request.headers.get("authorization") or ""
-            if auth.lower().startswith("bearer "):
-                provided = provided or auth[7:].strip()
-            if provided != _trade_bot_api_token:
-                return JSONResponse(
-                    {"detail": "Unauthorized"},
-                    status_code=401,
-                    headers=_cors_headers_for(request),
-                )
+    needs_operator = path.startswith("/trade_bot") or path == "/chat/reload-llm"
+    if needs_operator and request.method != "OPTIONS":
+        if not _trade_bot_api_token and not _allow_unauthenticated:
+            return JSONResponse(
+                {"detail": "Service unavailable"},
+                status_code=503,
+                headers=_cors_headers_for(request),
+            )
+        if not _is_operator(request):
+            return JSONResponse(
+                {"detail": "Unauthorized"},
+                status_code=401,
+                headers=_cors_headers_for(request),
+            )
     return await call_next(request)
+
+
+# --- Limites do chat (custo de LLM e abuso) ---
+_CHAT_RATE_LIMIT = int(os.getenv("CHAT_RATE_LIMIT_PER_MIN", "20"))
+_CHAT_MAX_MESSAGES = 60
+_CHAT_MAX_CHARS = 24000
+_chat_hits: dict = {}
+_chat_hits_lock = threading.Lock()
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _chat_rate_limited(request: Request) -> bool:
+    now = time.time()
+    key = _client_ip(request)
+    with _chat_hits_lock:
+        hits = [t for t in _chat_hits.get(key, []) if now - t < 60]
+        if len(hits) >= _CHAT_RATE_LIMIT:
+            _chat_hits[key] = hits
+            return True
+        hits.append(now)
+        _chat_hits[key] = hits
+        if len(_chat_hits) > 5000:
+            for k in [k for k, v in _chat_hits.items() if not v or now - v[-1] >= 60]:
+                _chat_hits.pop(k, None)
+    return False
+
+
+def _chat_payload_too_large(chat_request) -> bool:
+    messages = chat_request.messages if isinstance(chat_request.messages, list) else []
+    if len(messages) > _CHAT_MAX_MESSAGES:
+        return True
+    total = sum(len(str(m.get("content", ""))) for m in messages if isinstance(m, dict))
+    return total > _CHAT_MAX_CHARS
+
 
 _api_dir = Path(__file__).resolve().parent
 _recommendations_dir = (_api_dir.parent / "AI" / "Classification" / "Real_Time_Inference" / "Recommendations").resolve()
@@ -999,10 +1061,33 @@ def close_trade_bot_position_api(req: ClosePositionRequest):
         "symbol": req.symbol,
     }
 
-@app.post("/chat", response_model=ChatAgentResponse)
-async def chat_api(request: ChatRequest):
+def _chat_turn_scoped(chat_request, operator: bool, on_event=None):
+    """Executa o turno com a flag de operador visível às tools (ContextVar na thread do worker)."""
+    from API.chat_agent.tools import operator_session
+    marker = operator_session.set(operator)
     try:
-        return await asyncio.to_thread(chat_turn, request)
+        return chat_turn(chat_request, on_event=on_event) if on_event else chat_turn(chat_request)
+    finally:
+        operator_session.reset(marker)
+
+
+def _chat_guard(http_request: Request, chat_request):
+    """Retorna uma JSONResponse de erro se a requisição exceder os limites; senão None."""
+    if _chat_rate_limited(http_request):
+        return JSONResponse({"detail": "Too many requests"}, status_code=429, headers=_cors_headers_for(http_request))
+    if _chat_payload_too_large(chat_request):
+        return JSONResponse({"detail": "Payload too large"}, status_code=413, headers=_cors_headers_for(http_request))
+    return None
+
+
+@app.post("/chat", response_model=ChatAgentResponse)
+async def chat_api(request: ChatRequest, http_request: Request):
+    blocked = _chat_guard(http_request, request)
+    if blocked is not None:
+        return blocked
+    operator = _is_operator(http_request)
+    try:
+        return await asyncio.to_thread(_chat_turn_scoped, request, operator)
     except Exception as exc:
         msg = (
             "Não foi possível obter uma resposta da IA agora. "
@@ -1023,10 +1108,15 @@ async def chat_api(request: ChatRequest):
 
 
 @app.post("/chat/stream")
-async def chat_stream_api(request: ChatRequest):
+async def chat_stream_api(request: ChatRequest, http_request: Request):
     """SSE stream with live tool/LLM trace events, then a final payload."""
     from fastapi.responses import StreamingResponse
     import queue
+
+    blocked = _chat_guard(http_request, request)
+    if blocked is not None:
+        return blocked
+    operator = _is_operator(http_request)
 
     event_queue: queue.Queue = queue.Queue()
 
@@ -1035,7 +1125,7 @@ async def chat_stream_api(request: ChatRequest):
             event_queue.put(ev)
 
         try:
-            response = chat_turn(request, on_event=on_event)
+            response = _chat_turn_scoped(request, operator, on_event=on_event)
             event_queue.put({"type": "final", "payload": response.dict()})
         except Exception as exc:
             print(f"[chat/stream] Erro: {exc}")
@@ -1050,7 +1140,7 @@ async def chat_stream_api(request: ChatRequest):
                         "blocked_reason": "llm_unavailable",
                         "summary": None,
                         "tools_used": [],
-                        "trace": [{"step": "error", "detail": str(exc), "ok": False}],
+                        "trace": [{"step": "error", "detail": "Falha interna ao consultar a IA.", "ok": False}],
                     },
                 }
             )

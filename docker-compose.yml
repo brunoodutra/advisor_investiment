@@ -7,6 +7,7 @@ services:
         # Defina no .env da raiz (anon/publishable key apenas).
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+        VITE_RECOMMENDATIONS_API_BASE: ${VITE_RECOMMENDATIONS_API_BASE:-}
     ports:
       - "8080:80"
     restart: unless-stopped
@@ -36,6 +37,7 @@ services:
       DEEPINFRA_BASE_URL: ${DEEPINFRA_BASE_URL:-}
       OLLAMA_HOST: ${OLLAMA_HOST:-}
       TRADE_BOT_API_TOKEN: ${TRADE_BOT_API_TOKEN:-}
+      TRADE_BOT_ALLOW_UNAUTHENTICATED: ${TRADE_BOT_ALLOW_UNAUTHENTICATED:-}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
     healthcheck:
       test:

@@ -1299,7 +1299,7 @@ function renderTimelineEvents(events = []) {
               <span class="tb-tl-title">${escapeHtml(title)}</span>
               <span class="tb-tl-time ml-auto">${toLocalDateTime(e.timestamp)}</span>
             </div>
-            ${bodyRows.length ? `<div class="tb-tl-body"><dl>${bodyRows.map(r => `<dt>${escapeHtml(r.k)}:</dt><dd>${r.v && r.v.includes && r.v.includes('<span') ? r.v : escapeHtml(String(r.v))}</dd>`).join('')}</dl></div>` : ''}
+            ${bodyRows.length ? `<div class="tb-tl-body"><dl>${bodyRows.map(r => `<dt>${escapeHtml(r.k)}:</dt><dd>${/^<span class="num-(up|down|flat)">[^<]*<\/span>$/.test(String(r.v)) ? r.v : escapeHtml(String(r.v))}</dd>`).join('')}</dl></div>` : ''}
           </div>
         `;
     }).join('');
