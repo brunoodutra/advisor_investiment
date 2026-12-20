@@ -10,7 +10,7 @@ import { initAuth, wireAuthUI, requireAuthThenNavigate, goToLogin } from './auth
 import { loadUserSettings } from './userSettings.js';
 import { refreshAlerts, wireAlertsUI } from './alerts.js';
 import { initAIChat } from './chat.js';
-import { renderTradeBotCard, showTradeBotPage, loadTradeBotDashboardPage } from './tradebot/index.js';
+import { renderTradeBotCard, showTradeBotPage } from './tradebot/index.js';
 import { canUseTradeBot } from './tradebot/access.js';
 
 let userSettingsSchemaNotified = false;
