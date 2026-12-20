@@ -306,10 +306,8 @@ function setDataIntervals() {
     dataIntervals.push(setInterval(fetchGlobalData, CONFIG.updateIntervals.global));
     dataIntervals.push(setInterval(fetchMarketExitData, CONFIG.updateIntervals.marketExit || 300000)); // 5 minutos default
     dataIntervals.push(setInterval(() => {
-        renderTradeBotCardComponent();
-        if (state.currentPage === 'trade-bot') {
-            loadTradeBotDashboardPage();
-        }
+        // A tela do bot se atualiza sozinha (tradebot/app.js); aqui só o card da home.
+        if (!document.hidden && state.currentPage === 'dashboard') renderTradeBotCardComponent();
     }, 30000));
 }
 

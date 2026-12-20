@@ -1,7 +1,7 @@
 /* Tela do Trade Bot. Tokens em shared/tokens.css. Painéis planos; cor só para P&L, status e ação principal. */
 #trade-bot-page.active { min-height: 100vh; background: var(--bg); }
 #trade-bot-page .tbx, .tradebot-card .tbx-num { font-family: var(--font-ui); }
-.tbx { background: var(--bg); color: var(--text); font-size: var(--text-md); line-height: 1.45; padding: var(--space-4) var(--space-4) var(--space-8); max-width: 1440px; margin: 0 auto; }
+.tbx { color-scheme: dark; background: var(--bg); color: var(--text); font-size: var(--text-md); line-height: 1.45; padding: var(--space-4) var(--space-4) var(--space-8); max-width: 1440px; margin: 0 auto; }
 .tbx *, .tbx *::before, .tbx *::after { box-sizing: border-box; }
 .tbx [hidden] { display: none !important; }
 .tbx h2, .tbx h3, .tbx p, .tbx dl, .tbx dd, .tbx ul { margin: 0; padding: 0; }

@@ -1,7 +1,5 @@
 /* Tokens unificados (landing = referência de marca). Ver specs/frontend/00-roadmap.md §6. */
 :root {
-    color-scheme: dark;
-
     --bg: #0d1117;
     --surface: #161b22;
     --surface-2: #1c2128;
