@@ -175,6 +175,8 @@
     .tbx-table--cards td:last-child { grid-column: 1 / -1; }
     .tbx-table--cards td:last-child .tbx-btn { width: 100%; }
     .tbx-scroll { overflow-x: visible; }
+    .tbx-diag .tbx-panel { overflow-x: auto; }
+    .tbx-diag .tbx-table th, .tbx-diag .tbx-table td { padding-left: 4px; padding-right: 4px; }
     #tbx-p-logs { overflow-x: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .tbx-skeleton i { animation: none; } }
