@@ -161,6 +161,9 @@ _DEFAULT_FRONTEND_ORIGINS = [
     "http://127.0.0.1:8080",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    # Dev server do Vite (5174 quando a 5173 está ocupada)
+    "http://localhost:5173",
+    "http://localhost:5174",
 ]
 _frontend_origins = list(dict.fromkeys(
     _DEFAULT_FRONTEND_ORIGINS
