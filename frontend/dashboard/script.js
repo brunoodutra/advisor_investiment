@@ -10,7 +10,8 @@ import { initAuth, wireAuthUI, requireAuthThenNavigate, goToLogin } from './auth
 import { loadUserSettings } from './userSettings.js';
 import { refreshAlerts, wireAlertsUI } from './alerts.js';
 import { initAIChat } from './chat.js';
-import { renderTradeBotCard, showTradeBotPage, loadTradeBotDashboardPage } from './tradeBotDashboard.js';
+import { renderTradeBotCard, showTradeBotPage, loadTradeBotDashboardPage } from './tradebot/index.js';
+import { canUseTradeBot } from './tradebot/access.js';
 
 let userSettingsSchemaNotified = false;
 
@@ -117,7 +118,7 @@ console.log('🔧 Functions available globally:', {
     // Add event listeners
     document.getElementById('nav-dashboard').addEventListener('click', () => home_dashboard());
     document.getElementById('nav-trade-bot').addEventListener('click', () => {
-        if (!state.auth?.user) return goToLogin('dashboard');
+        if (!canUseTradeBot(state.auth?.user)) return goToLogin('dashboard');
         showTradeBotPage();
     });
     document.getElementById('nav-portfolio').addEventListener('click', () => requireAuthThenNavigate('portfolio'));
@@ -248,7 +249,7 @@ function updateDemoLockUI() {
     // Trade Bot é do operador: não aparece para quem não está logado.
     ['nav-trade-bot', 'nav-trade-bot-mobile', 'trade-bot-card-container'].forEach((id) => {
         const el = document.getElementById(id);
-        if (el) el.style.display = loggedIn ? '' : 'none';
+        if (el) el.style.display = canUseTradeBot(state.auth?.user) ? '' : 'none';
     });
 }
 
