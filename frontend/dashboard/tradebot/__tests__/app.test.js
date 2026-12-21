@@ -39,7 +39,7 @@ describe('tela do Trade Bot', () => {
         expect(text('[data-tb="state"]')).toBe('Ligado');
         expect(root.querySelectorAll('.tbx-kpi')).toHaveLength(4);
         expect(root.querySelectorAll('[data-position]')).toHaveLength(3);
-        expect(root.querySelectorAll('[data-tb="recent"] li')).toHaveLength(6);
+        expect(root.querySelectorAll('[data-tb="recent"] li')).toHaveLength(8);
     });
 
     it('401 explica o token e não habilita comandos', async () => {

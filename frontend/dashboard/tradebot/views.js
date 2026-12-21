@@ -32,13 +32,10 @@ export function shell() {
   <div data-tb="content">
     <dl class="tbx-kpis" data-tb="kpis"></dl>
     <div class="tbx-grid">
+      <div class="tbx-col">
       <section class="tbx-panel tbx-panel--positions" aria-labelledby="tbx-h-pos">
         <h3 id="tbx-h-pos">Posições abertas <span class="tbx-count" data-tb="pos-count"></span></h3>
         <div data-tb="positions"></div>
-      </section>
-      <section class="tbx-panel tbx-panel--recent" aria-labelledby="tbx-h-rec">
-        <h3 id="tbx-h-rec">Últimos fechamentos</h3>
-        <div data-tb="recent"></div>
       </section>
       <section class="tbx-panel tbx-panel--equity" aria-labelledby="tbx-h-eq">
         <div class="tbx-panel__head">
@@ -50,6 +47,11 @@ export function shell() {
           </div>
         </div>
         <div data-tb="equity"></div>
+      </section>
+      </div>
+      <section class="tbx-panel tbx-panel--recent" aria-labelledby="tbx-h-rec">
+        <h3 id="tbx-h-rec">Últimos fechamentos</h3>
+        <div data-tb="recent"></div>
       </section>
     </div>
     <div class="tbx-tabbar">
@@ -133,7 +135,7 @@ export function positions(list, { botRunning, sort, now = Date.now() }) {
 export function recent(trades) {
     if (!trades.length) return empty('Nenhum fechamento ainda', 'Quando o bot encerrar uma posição, ela aparece aqui com o resultado e o motivo da saída.');
     return `<ul class="tbx-list">${trades
-        .slice(0, 6)
+        .slice(0, 8)
         .map(
             (t) => `<li><button type="button" data-trade="${esc(t.id)}" data-key="rec-${esc(t.id)}">
         <span><strong>${esc(f.symbolName(t.symbol))}</strong> <small>${f.cycleLabel(t.side)}</small><br><small>${esc(f.reasonLabel(t.reason))} · ${f.dateTime(t.closedAt)}</small></span>
