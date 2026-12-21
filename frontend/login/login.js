@@ -389,7 +389,7 @@ async function boot() {
     showView('credentials', { focus: false });
     setTab(mode === 'signup' ? 'signup' : 'login');
     if (urlError) notice(urlError);
-    else if (failedReturn) notice('Não foi possível concluir o login. Abra o site sempre pelo mesmo endereço (por exemplo, localhost) e tente de novo.');
+    else if (failedReturn) notice('Não foi possível concluir o login. Abra o site sempre pelo mesmo endereço e tente de novo.');
     else if (params.get('reason') === 'expired') notice('Sua sessão expirou. Entre novamente.');
 }
 

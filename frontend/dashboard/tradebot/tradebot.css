@@ -107,6 +107,7 @@
 .tbx-panel--wide { grid-column: 1 / -1; }
 .tbx-verdict { font-size: var(--text-lg); margin-bottom: var(--space-3) !important; max-width: 70ch; }
 .tbx-stats { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-8); }
+.tbx-bars small, .tbx-bars li > span:first-child { white-space: nowrap; }
 .tbx-stat > span { display: block; color: var(--text-muted); font-size: var(--text-sm); cursor: help; }
 .tbx-stat i { font-style: normal; border: 1px solid var(--border-strong); border-radius: 50%; padding: 0 4px; font-size: 0.625rem; }
 .tbx-stat strong { font-size: var(--text-base); }
@@ -174,7 +175,7 @@
     .tbx-table--cards tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border-strong); padding: var(--space-2) 0; }
     .tbx-table--cards td { display: flex; justify-content: space-between; gap: var(--space-2); border: 0; white-space: normal; }
     .tbx-table--cards td[data-label]:not(:first-child)::before { content: attr(data-label); color: var(--text-muted); font-family: var(--font-ui); }
-    .tbx-bars li { grid-template-columns: 6rem minmax(0, 1fr) 6.5rem; }
+    .tbx-bars li { grid-template-columns: 6.5rem minmax(0, 1fr) 7.5rem; }
     .tbx-table--cards td:first-child { justify-content: flex-start; align-items: center; }
     .tbx-table--cards td:last-child { grid-column: 1 / -1; }
     .tbx-table--cards td:last-child .tbx-btn { width: 100%; }

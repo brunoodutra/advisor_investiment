@@ -19,7 +19,7 @@
 
 ## Pendente
 - Autorização por usuário e plano no servidor (validar JWT do Supabase): F7. Até lá, o token é de um único operador e fica no `localStorage`.
-- CSP `script-src` e SRI/empacotamento das bibliotecas de CDN.
+- CSP `script-src` e SRI/empacotamento das bibliotecas de CDN. O script inline de retorno do login em `frontend/index.html` vai precisar de hash ou nonce.
 - `/docs` da API público; porta 8000 exposta na rede local.
 - Limite do chat é por IP e por processo (2 workers); atrás de proxy, todos contam como um IP.
 - Vercel: os cabeçalhos do Nginx não se aplicam lá.

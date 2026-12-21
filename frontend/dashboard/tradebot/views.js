@@ -190,14 +190,19 @@ export function diagnosis(trades, { totalTrades, periodLabel }) {
         `${when} você ${s.pnl > 0 ? 'ganhou' : s.pnl < 0 ? 'perdeu' : 'ficou no zero a zero'}${s.pnl ? ` ${f.money(Math.abs(s.pnl))}` : ''} em ${s.count} fechamento${s.count === 1 ? '' : 's'}.` +
         (enough && s.perDollarLost !== null ? ` Para cada $1 perdido, ganhou $${s.perDollarLost.toFixed(2)}.` : '');
     const ratio = (v, text) => (!enough ? '<span class="tbx-flat">poucos dados</span>' : v === null ? '—' : text);
+    const rk = m.riskStats(trades);
+    const flag = (level, text) => `<span class="tbx-flag tbx-flag--${level}">${text}</span>`;
     const money = block(
-        'Estou ganhando dinheiro?',
+        'Estou ganhando dinheiro sem passar do risco?',
         `<p class="tbx-verdict">${verdict}</p><div class="tbx-stats">
           ${stat('Resultado', pnlHtml(s.pnl), 'Soma do lucro e prejuízo dos fechamentos do período.')}
           ${stat('Acertos', `${s.wins} de ${s.count}`, 'Quantos fecharam no lucro. Sozinho não diz tudo: compare o ganho médio com a perda média.')}
           ${stat('Ganho médio', s.avgWin === null ? '—' : f.money(s.avgWin), 'Média dos fechamentos com lucro.')}
           ${stat('Perda média', s.avgLoss === null ? '—' : f.money(s.avgLoss), 'Média dos fechamentos com prejuízo.')}
           ${stat('Ganho por $1 perdido', ratio(s.perDollarLost, `$${(s.perDollarLost ?? 0).toFixed(2)}`), 'Acima de 1 há lucro; abaixo de 1, prejuízo.')}
+          ${stat('Maior queda', f.signedMoney(rk.maxDrop), 'Maior recuo do resultado acumulado desde um pico, em dólares.')}
+          ${stat('Perdas seguidas agora', `${rk.losingStreak} ${rk.losingStreak >= 5 ? flag('bad', 'Perigo') : rk.losingStreak >= 3 ? flag('warn', 'Atenção') : flag('ok', 'Ok')}`, 'Quantos dos últimos fechamentos, em sequência, deram prejuízo.')}
+          ${stat('Pior em R', rk.worstR === null ? '—' : `${rk.worstR.toFixed(2)}R ${rk.worstR < -1.5 ? flag('bad', 'Perigo') : rk.worstR < -1.05 ? flag('warn', 'Atenção') : flag('ok', 'Ok')}`, 'R é quanto você aceitou arriscar ao entrar. −1R é perder o previsto; pior que isso, o stop não segurou.')}
         </div>${enough ? '' : `<p class="tbx-caption">Com menos de ${m.MIN_SAMPLE_RATIOS} fechamentos as médias mudam muito. Você tem ${s.count}.</p>`}
         ${s.best ? `<p class="tbx-caption">Melhor: ${f.signedMoney(s.best.pnl)} (${esc(f.symbolName(s.best.symbol))})${s.worst ? ` · Pior: ${f.signedMoney(s.worst.pnl)} (${esc(f.symbolName(s.worst.symbol))})` : ''}</p>` : ''}`,
         true
@@ -220,18 +225,8 @@ export function diagnosis(trades, { totalTrades, periodLabel }) {
         `<table class="tbx-table"><thead><tr><th>Motivo</th><th class="n">Vezes</th><th class="n">Média</th><th class="n">Total</th></tr></thead><tbody>${m
             .groupBy(trades, (t) => f.reasonLabel(t.reason))
             .map((g) => `<tr><td>${esc(g.key)}</td><td class="n">${g.count}</td><td class="n">${f.signedMoney(g.avg)}</td><td class="n">${pnlHtml(g.pnl)}</td></tr>`)
-            .join('')}</tbody></table>`
-    );
-
-    const rk = m.riskStats(trades);
-    const flag = (level, text) => `<span class="tbx-flag tbx-flag--${level}">${text}</span>`;
-    const risk = block(
-        'Estou respeitando o risco?',
-        `<div class="tbx-stats">
-          ${stat('Maior queda', f.signedMoney(rk.maxDrop), 'Maior recuo do resultado acumulado desde um pico, em dólares.')}
-          ${stat('Perdas seguidas agora', `${rk.losingStreak} ${rk.losingStreak >= 5 ? flag('bad', 'Perigo') : rk.losingStreak >= 3 ? flag('warn', 'Atenção') : flag('ok', 'Ok')}`, 'Quantos dos últimos fechamentos, em sequência, deram prejuízo.')}
-          ${stat('Pior em R', rk.worstR === null ? '—' : `${rk.worstR.toFixed(2)}R ${rk.worstR < -1.5 ? flag('bad', 'Perigo') : rk.worstR < -1.05 ? flag('warn', 'Atenção') : flag('ok', 'Ok')}`, 'R é quanto você aceitou arriscar ao entrar. −1R é perder o previsto; pior que isso, o stop não segurou.')}
-        </div>`
+            .join('')}</tbody></table>`,
+        true
     );
 
     const dist = rk.rCount
@@ -256,7 +251,7 @@ export function diagnosis(trades, { totalTrades, periodLabel }) {
             .join('')}</tbody></table>`;
     }
 
-    return `<div class="tbx-diag">${money}${symbols}${reasons}${risk}${dist}${block('Em quais horários funciona melhor?', hours, true)}</div>`;
+    return `<div class="tbx-diag">${money}${symbols}${dist}${reasons}${block('Em quais horários funciona melhor?', hours, true)}</div>`;
 }
 
 /* ---------- Histórico ---------- */
