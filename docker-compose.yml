@@ -36,6 +36,9 @@ services:
       DEEPINFRA_TOKEN: ${DEEPINFRA_TOKEN:-}
       DEEPINFRA_BASE_URL: ${DEEPINFRA_BASE_URL:-}
       OLLAMA_HOST: ${OLLAMA_HOST:-}
+      # A tela mostra o modo lido daqui: precisa ser o mesmo que o serviço trade_bot recebe.
+      TRADING_MODE: ${TRADING_MODE:-PAPER}
+      MARKET_MODE: ${MARKET_MODE:-FUTURES}
       TRADE_BOT_API_TOKEN: ${TRADE_BOT_API_TOKEN:-}
       TRADE_BOT_ALLOW_UNAUTHENTICATED: ${TRADE_BOT_ALLOW_UNAUTHENTICATED:-}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
