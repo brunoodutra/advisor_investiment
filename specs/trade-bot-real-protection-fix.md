@@ -128,6 +128,12 @@ print(e.create_order_request('SOL/USDT','OCO','sell',1.0,124.9,{'stopPrice':'116
 - Uma nota curta com: a versão da ccxt testada, a decisão sobre venda automática quando a proteção falha, e o procedimento de atualização do Raspberry.
 - Procedimento sugerido para o Raspberry: **primeiro** o usuário decide sobre SOL e XRP (vender, manter ou colocar stop manual na Binance); só depois atualiza o código e reinicia o bot; e observa o primeiro ciclo no log, sem deixar sem acompanhamento.
 
+## Melhoria recomendada: o modo exibido deve vir do próprio bot
+
+A tela mostra o modo (REAL/PAPER, SPOT/FUTURES) lido de `environment` no `/trade_bot/dashboard`. Hoje a API calcula isso das variáveis do **container dela** (`_get_trade_bot_environment` em `backend/API/API_setup.py`), e não do bot. Quando essas variáveis faltam, ela assume PAPER + FUTURES e a tela **mostra modo simulado com dinheiro real**. Isso aconteceu em 2026-12-26.
+
+Faça o bot gravar o modo que ele realmente usa ao iniciar (por exemplo `state.patch_config({"trading_mode": ..., "market_mode": ...})` em `main.py`, junto de `last_loop_at`) e faça a API devolver esse valor em `environment`, usando as variáveis do container só como alternativa. Teste os dois caminhos. Em caso de divergência ou ausência, a API deve devolver o modo como `unknown`, e a tela deve mostrar "Modo não confirmado" em vez de PAPER.
+
 ## Problemas relacionados, fora do escopo desta correção
 
 - A API do Raspberry roda uma versão antiga: leitura e comandos (`/trade_bot/toggle`, `/trade_bot/emergency_close`, `/trade_bot/positions/close`) ficam abertos para a rede se `TRADE_BOT_API_TOKEN` não estiver definido. A versão nova deste repositório exige o token (branch `feature/tradebot-ui` e anteriores, ainda sem merge).
