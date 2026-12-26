@@ -462,6 +462,14 @@ body {
     margin-top: 12px;
 }
 
+.target-stop-card .grid {
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+}
+.target-stop-card .text-2xl {
+    font-size: clamp(1.125rem, 7cqi, 1.5rem);
+    overflow-wrap: anywhere;
+}
+
 .target-stop-card.sell {
     background: linear-gradient(135deg, #da3633, #f85149);
 }
@@ -2345,3 +2353,62 @@ body:has(.ai-chat-banner--success) #ai-chat-input.ai-chat-input-locked {
    FIM DOS AJUSTES DE ALTURA E RESPONSIVIDADE
    ========================================================= */
 
+
+/* ---------- Tela do ativo: grade de 12 colunas (posições vêm de assetLayout.js) ---------- */
+.asset-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 24px;
+    align-items: stretch;
+}
+.asset-block {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    container-type: inline-size;
+}
+.asset-block > .crypto-card,
+.asset-block > .chart-container {
+    flex: 1;
+}
+.asset-block[data-block='chart'] > .chart-container {
+    display: flex;
+    flex-direction: column;
+    min-height: 520px;
+}
+/* O gráfico ocupa o espaço que a grade der ao bloco; não define a altura dele. */
+.chart-widget-container {
+    position: relative;
+    flex: 1;
+    min-height: 420px;
+}
+.chart-widget-container > #chart-container {
+    position: absolute;
+    inset: 0;
+    height: auto !important; /* vence as alturas fixas antigas: quem manda é o bloco da grade */
+}
+@media (max-width: 1023px) {
+    .chart-widget-container { min-height: 320px; }
+}
+@media (max-width: 640px) {
+    .chart-widget-container { min-height: 260px; }
+    .asset-block[data-block='chart'] > .chart-container { min-height: 0; }
+}
+@container (min-width: 720px) {
+    #sentiment-content .sentiment-news-list {
+        columns: 2;
+        column-gap: 32px;
+    }
+    #sentiment-content .sentiment-news-list li {
+        break-inside: avoid;
+    }
+}
+@media (max-width: 1199px) {
+    .asset-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .asset-block {
+        grid-column: auto !important;
+        grid-row: auto !important;
+    }
+}

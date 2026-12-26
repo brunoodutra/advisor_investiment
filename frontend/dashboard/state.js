@@ -12,6 +12,7 @@ export let state = {
     cache: {},
     // Chart state for LightweightCharts (now default)
     lightweightChart: null,
+    chartResizeObserver: null,
     candlestickSeries: null,
     volumeSeries: null,
     recommendationHistory: [],

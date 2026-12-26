@@ -1,3 +1,4 @@
+import { initAssetLayout } from './assetLayout.js';
 import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { normalizeUpdateIntervalMs } from './utils.js';
@@ -84,6 +85,7 @@ window.resetSettings = resetSettings;
 window.saveSettings = saveSettings;
 window.toggleRuler = toggleRuler;
 window.showCryptoDetail = showCryptoDetail;
+initAssetLayout();
 window.showRulerInfo = showRulerInfo;
 window.clearRuler = clearRuler;
 window.showMarketExitPage = showMarketExitPage;

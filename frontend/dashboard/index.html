@@ -327,10 +327,9 @@
                 </select>
                 <h2 class="text-3xl font-bold" id="crypto-title">Bitcoin</h2>
             </div>           
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- Crypto Info -->
-                <div class="lg:col-span-1">
-                    <div class="crypto-card p-6 mb-6">
+            <div class="asset-grid" id="asset-grid">
+                <section class="asset-block" data-block="info" aria-label="Dados do ativo">
+                    <div class="crypto-card p-6">
                         <div class="text-center mb-4">
                             <img id="crypto-image" src="assets/icons/btc.svg" alt="Bitcoin" class="w-16 h-16 mx-auto mb-2 rounded-full">
                             <h3 class="text-2xl font-bold" id="crypto-name">Bitcoin</h3>
@@ -355,30 +354,8 @@
                             </div>
                         </div>
                     </div>
-
-                    <!-- Recommendation Card -->
-                    <div class="crypto-card p-6" id="recommendation-card" title="Informativo — você decide. Não é recomendação de investimento.">
-                        <h4 class="text-lg font-semibold mb-3">
-                            <i class="fas fa-robot mr-2"></i>Recomendação IA
-                        </h4>
-                        <p class="honesty-clip" id="recommendation-honesty">Informativo — você decide. Não é recomendação de investimento.</p>
-                        <div id="recommendation-content">
-                            <span class="loading"></span>
-                        </div>
-                    </div>
-
-                    <div class="crypto-card p-6 mt-6" id="sentiment-card">
-                        <h4 class="text-lg font-semibold mb-3">
-                            <i class="fas fa-brain mr-2"></i>Análise de Sentimento IA
-                        </h4>
-                        <div id="sentiment-content">
-                            <span class="loading"></span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- LightweightCharts Chart -->
-                <div class="lg:col-span-2">
+                </section>
+                <section class="asset-block" data-block="chart" aria-label="Gráfico de preço">
                     <div class="chart-container">
                         <div class="flex justify-between items-center mb-4">
                             <h4 class="text-lg font-semibold">Gráfico de Preço com Recomendações IA</h4>
@@ -459,10 +436,31 @@
                             </div>
                         </div>
                         <div class="chart-widget-container">
-                            <div id="chart-container" style="height: 500px;"></div>
+                            <div id="chart-container"></div>
                         </div>
                     </div>
-                </div>
+                </section>
+                <section class="asset-block" data-block="recommendation" aria-label="Recomendação da IA">
+                    <div class="crypto-card p-6" id="recommendation-card" title="Informativo — você decide. Não é recomendação de investimento.">
+                        <h4 class="text-lg font-semibold mb-3">
+                            <i class="fas fa-robot mr-2"></i>Recomendação IA
+                        </h4>
+                        <p class="honesty-clip" id="recommendation-honesty">Informativo — você decide. Não é recomendação de investimento.</p>
+                        <div id="recommendation-content">
+                            <span class="loading"></span>
+                        </div>
+                    </div>
+                </section>
+                <section class="asset-block" data-block="sentiment" aria-label="Sentimento e notícias">
+                    <div class="crypto-card p-6" id="sentiment-card">
+                        <h4 class="text-lg font-semibold mb-3">
+                            <i class="fas fa-brain mr-2"></i>Análise de Sentimento IA
+                        </h4>
+                        <div id="sentiment-content">
+                            <span class="loading"></span>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
     </div>

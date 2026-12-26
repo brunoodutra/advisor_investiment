@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { fetchCandlestickData, fetchRecommendationHistory } from './api.js';
 import { IndicatorsManager } from './indicators.js';
-import { createRecommendationMarkers, debounce, normalizeTimeToCandle, updateCandleData, formatCurrency, normalizeUpdateIntervalMs } from './utils.js';
+import { createRecommendationMarkers, normalizeTimeToCandle, updateCandleData, formatCurrency, normalizeUpdateIntervalMs } from './utils.js';
 import { showPage, loadCryptoRecommendation, loadCryptoSentiment, showRecommendationTooltip, showNotification } from './ui.js';
 import { saveUserSettings } from './userSettings.js';
 
@@ -103,11 +103,17 @@ export function initializeLightweightChart() {
         
 
 
-        window.addEventListener('resize', debounce(() => {
-            if (state.lightweightChart) {
-                state.lightweightChart.resize(chartContainer.clientWidth, chartContainer.clientHeight);
-            }
-        }, 200));
+        // O bloco do gráfico muda de tamanho com a grade da tela (janela, layout), não só com a janela.
+        state.chartResizeObserver?.disconnect();
+        if (typeof ResizeObserver !== 'undefined') {
+            state.chartResizeObserver = new ResizeObserver(() => {
+                const { clientWidth, clientHeight } = chartContainer;
+                if (state.lightweightChart && clientWidth > 0 && clientHeight > 0) {
+                    state.lightweightChart.resize(clientWidth, clientHeight);
+                }
+            });
+            state.chartResizeObserver.observe(chartContainer);
+        }
 
         console.log("LightweightChart initialized successfully");
     } catch (error) {
