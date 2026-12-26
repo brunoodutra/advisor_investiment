@@ -115,6 +115,7 @@ from API.chat_agent.schemas import (
 )
 from API.chat_agent.service import chat_turn, reset_session
 from API.chat_agent.orchestrator import reload_llm_client
+from API import plan_auth
 
 
 try:
@@ -224,18 +225,21 @@ async def protect_trade_bot_mutations(request: Request, call_next):
     path = request.url.path
     needs_operator = path.startswith("/trade_bot") or path == "/chat/reload-llm"
     if needs_operator and request.method != "OPTIONS":
-        if not _trade_bot_api_token and not _allow_unauthenticated:
+        if _is_operator(request):
+            return await call_next(request)
+        auth = request.headers.get("authorization") or ""
+        bearer = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not _trade_bot_api_token and not plan_auth.enabled():
             return JSONResponse(
                 {"detail": "Service unavailable"},
                 status_code=503,
                 headers=_cors_headers_for(request),
             )
-        if not _is_operator(request):
-            return JSONResponse(
-                {"detail": "Unauthorized"},
-                status_code=401,
-                headers=_cors_headers_for(request),
-            )
+        # Caminho (b): JWT do Supabase de usuário premium/owner (bloqueante -> thread).
+        status = await asyncio.to_thread(plan_auth.check_bearer, bearer) if (bearer and plan_auth.enabled()) else 401
+        if status != 200:
+            msg = {403: "Forbidden", 503: "Service unavailable"}.get(status, "Unauthorized")
+            return JSONResponse({"detail": msg}, status_code=status, headers=_cors_headers_for(request))
     return await call_next(request)
 
 

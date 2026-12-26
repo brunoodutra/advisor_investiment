@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Menu: opções de design (maquete)</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface-2:#1c2128;--border:#30363d;--bs:#6e7681;--text:#f0f3f6;--muted:#8b949e;--accent:#d7ae58;--profit:#3fb950;--loss:#f85149}
+*{box-sizing:border-box}body{margin:0;background:#06080c;color:var(--text);font:14px/1.4 "Archivo",system-ui,sans-serif;padding:32px}
+h1{font-size:20px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 28px}
+.row{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}
+.col h2{font-size:15px;margin:0 0 4px}.col p{color:var(--muted);margin:0 0 12px;max-width:390px;font-size:13px}
+.phone{width:390px;height:780px;background:var(--bg);border:1px solid var(--bs);border-radius:22px;position:relative;overflow:hidden}
+.top{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--border);background:var(--surface)}
+.logo{font-weight:700}.ic{width:40px;height:40px;border:1px solid var(--bs);border-radius:4px;display:grid;place-items:center}
+.content{padding:16px}.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px}
+.big{font:600 22px "IBM Plex Mono",monospace}.up{color:var(--profit)}.dn{color:var(--loss)}.m{color:var(--muted);font-size:12px}
+.chip{display:inline-block;border:1px solid var(--accent);color:var(--accent);padding:2px 8px;border-radius:4px;font-size:12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:86%;background:var(--surface);border-left:1px solid var(--bs);padding:16px;display:flex;flex-direction:column;gap:4px}
+.who{padding:8px 0 14px;border-bottom:1px solid var(--border);margin-bottom:8px}.who b{display:block}
+.item{min-height:48px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:4px}
+.item.on{background:var(--surface-2);box-shadow:inset 3px 0 var(--accent)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--loss);margin-left:auto}
+.sep{height:1px;background:var(--border);margin:8px 0}.grow{flex:1}
+.tab{position:absolute;left:0;right:0;bottom:0;height:64px;background:var(--surface);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(5,1fr)}
+.tab div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--muted)}
+.tab .on{color:var(--text);box-shadow:inset 0 2px var(--accent)}.tab span{font-size:18px}
+.desk{width:1200px;max-width:100%;background:var(--surface);border:1px solid var(--bs);border-radius:8px;height:64px;display:flex;align-items:center;padding:0 16px;gap:8px}
+.desk .nav{display:flex;gap:4px;margin-left:24px}.desk .nav div{padding:8px 14px;border-radius:4px;color:var(--muted)}.desk .nav .on{color:var(--text);background:var(--surface-2);box-shadow:inset 0 -2px var(--accent)}
+.desk .right{margin-left:auto;display:flex;gap:8px;align-items:center}.btn{border:1px solid var(--bs);border-radius:4px;padding:8px 12px}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--surface-2);border:1px solid var(--bs);display:grid;place-items:center;font-weight:700}
+</style></head><body>
+<h1>Menu: como fica</h1><p class="sub">Maquete com dados fictícios. Cores e fontes do produto. Nada aqui está no app ainda.</p>
+
+<div class="col" style="margin-bottom:36px"><h2>Desktop (igual nas duas opções de celular)</h2>
+<p>Navegação à esquerda. À direita só duas ações: perfil de risco e chat. Tema, configurações, tour e sair ficam no menu da conta.</p>
+<div class="desk"><b>CryptoDash Pro</b><div class="nav"><div class="on">Mercado</div><div>Market Exit</div><div>Alertas</div><div>Trade Bot</div></div>
+<div class="right"><span class="btn">Perfil: Moderado ▾</span><span class="btn">Chat IA</span><span class="avatar">B</span></div></div></div>
+
+<div class="row">
+<div class="col"><h2>Opção A: gaveta (recomendada)</h2><p>Barra enxuta no topo. O menu abre pelo botão de três linhas, por cima da tela. Cabe qualquer número de itens e mantém a tela inteira para o gráfico.</p>
+<div class="phone"><div class="top"><span class="logo">CryptoDash Pro</span><span class="ic">☰</span></div>
+<div class="content"><div class="card"><div class="m">Bitcoin</div><div class="big">US$ 49.441,38</div><div class="up">+0,15% em 24h</div></div><div class="card"><div class="m">Recomendação da IA</div><b class="dn">VENDER</b> <span class="m">· confiança 69%</span></div></div>
+<div class="scrim"></div>
+<div class="drawer"><div class="who"><b>bruno@exemplo.com</b><span class="chip">Premium</span></div>
+<div class="item on">Mercado</div><div class="item">Market Exit</div><div class="item">Alertas <span class="dot"></span></div><div class="item">Trade Bot</div><div class="item">Chat IA</div>
+<div class="sep"></div><div class="item">Perfil de risco: Moderado</div><div class="item">Configurações</div><div class="item">Tema escuro</div><div class="item">Ver o tour de novo</div><div class="grow"></div><div class="item">Sair</div></div></div></div>
+
+<div class="col"><h2>Opção B: barra fixa embaixo</h2><p>Cinco atalhos sempre à vista, ao alcance do polegar. O que não cabe vai para "Mais". Ocupa 64 px da tela o tempo todo.</p>
+<div class="phone"><div class="top"><span class="logo">CryptoDash Pro</span><span class="chip">Moderado</span></div>
+<div class="content"><div class="card"><div class="m">Bitcoin</div><div class="big">US$ 49.441,38</div><div class="up">+0,15% em 24h</div></div><div class="card"><div class="m">Recomendação da IA</div><b class="dn">VENDER</b> <span class="m">· confiança 69%</span></div><div class="card" style="height:260px"><div class="m">Gráfico</div></div></div>
+<div class="tab"><div class="on"><span>▦</span>Mercado</div><div><span>◔</span>Market Exit</div><div><span>🔔</span>Alertas</div><div><span>✦</span>Chat IA</div><div><span>⋯</span>Mais</div></div></div></div>
+</div></body></html>

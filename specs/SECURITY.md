@@ -23,3 +23,12 @@
 - `/docs` da API público; porta 8000 exposta na rede local.
 - Limite do chat é por IP e por processo (2 workers); atrás de proxy, todos contam como um IP.
 - Vercel: os cabeçalhos do Nginx não se aplicam lá.
+
+## Autorização por plano (F7 — servidor)
+- `/trade_bot/*` e `/chat/reload-llm` (inclusive GET) aceitam: (a) token compartilhado `TRADE_BOT_API_TOKEN` (`X-Trade-Bot-Token` ou `Authorization: Bearer`), OU (b) `Authorization: Bearer <JWT Supabase>` de usuário com `profiles.plan` em `premium`/`owner`.
+- Implementação: `backend/API/plan_auth.py`. Valida o JWT em `{SUPABASE_URL}/auth/v1/user` (header `apikey` = anon key) e lê o plano em `/rest/v1/profiles` com o próprio JWT (a RLS vale). Nunca usa service role.
+- Respostas: 401 sem credencial/JWT inválido; 403 usuário válido sem plano; 503 serviço sem credenciais configuradas ou Supabase indisponível (fail closed, não cacheado).
+- Cache em memória por SHA-256 do token: 60 s, máx. 512 entradas. JWT nunca é logado. Timeout de 3 s.
+- Variáveis (serviço `api`): `SUPABASE_URL`, `SUPABASE_ANON_KEY` (vazias = caminho (b) desligado; (a) segue).
+- Banco: `supabase/migrations/add_profiles_plan.sql` (coluna `plan`, UPDATE por coluna, trigger anti-escalada). Passo a passo em `specs/frontend/03-shell/plan-setup.md`.
+- Limitação: o plano só é checado nessas rotas; o frontend continua só ocultando UI.

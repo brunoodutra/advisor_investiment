@@ -41,6 +41,9 @@ services:
       MARKET_MODE: ${MARKET_MODE:-FUTURES}
       TRADE_BOT_API_TOKEN: ${TRADE_BOT_API_TOKEN:-}
       TRADE_BOT_ALLOW_UNAUTHENTICATED: ${TRADE_BOT_ALLOW_UNAUTHENTICATED:-}
+      # Autorização por plano (JWT Supabase). Só anon/publishable key; nunca service role.
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
     healthcheck:
       test:
