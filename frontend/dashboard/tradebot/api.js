@@ -26,6 +26,17 @@ export const tradeBotApi = {
     toggle: (status) => request('toggle', { method: 'POST', body: { status } }),
     closeAll: () => request('emergency_close', { method: 'POST' }),
     closePosition: (symbol) => request('positions/close', { method: 'POST', body: { symbol, reason: 'MANUAL_CLOSE' } }),
+    /** Velas diárias desde `startMs` para cada símbolo: { BTCUSDT: [{ t, open, close }] }. Dado público de mercado. */
+    async marketHistory(symbols, startMs) {
+        const days = Math.min(1000, Math.ceil((Date.now() - startMs) / 86_400_000) + 2);
+        const entries = await Promise.all(
+            symbols.map(async (symbol) => {
+                const rows = await fetchCandlestickData(String(symbol).replace(/(USDT|BUSD|USDC)$/i, ''), '1d', days);
+                return [symbol, (rows || []).map((r) => ({ t: r.time * 1000, open: r.open, close: r.close }))];
+            })
+        );
+        return Object.fromEntries(entries);
+    },
     async candles(symbol) {
         const rows = await fetchCandlestickData(String(symbol).replace(/(USDT|BUSD|USDC)$/i, ''), '1h', 48);
         return (rows || []).map((r) => Number(Array.isArray(r) ? r[4] : r.close)).filter((v) => v > 0);

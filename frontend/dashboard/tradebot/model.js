@@ -183,3 +183,65 @@ export function toCsv(rows) {
     };
     return rows.map((r) => r.map(cell).join(',')).join('\n');
 }
+
+/* ---------- Bot contra o mercado ---------- */
+
+export const DAY_MS = 86_400_000;
+const dayOf = (ms) => Math.floor(ms / DAY_MS);
+
+/** Tetos por ativo da configuração do bot: base de capital estimada da comparação. */
+export function capitalCaps(data) {
+    const raw = data?.config?.max_allocation_per_crypto;
+    const caps = {};
+    if (raw && typeof raw === 'object') for (const [symbol, value] of Object.entries(raw)) if (num(value) > 0) caps[symbol] = num(value);
+    return caps;
+}
+
+/** Primeiro dia de operação do bot (ms), ou null sem histórico. */
+export function benchmarkStart(trades) {
+    const times = trades.map((t) => t.openedAt || t.closedAt).filter(Boolean);
+    return times.length ? Math.min(...times) : null;
+}
+
+/**
+ * Resultado em % do capital, dia a dia: bot, só BTC e os ativos do bot parados (pesos = tetos).
+ * `candles`: { BTCUSDT: [{ t, open, close }] } com velas diárias, t em ms.
+ */
+export function benchmarkSeries({ trades, openPnl = 0, caps, candles = {}, now }) {
+    const capital = Object.values(caps).reduce((a, b) => a + b, 0);
+    const start = benchmarkStart(trades);
+    if (!(capital > 0) || start === null) return null;
+    const first = dayOf(start);
+    const last = Math.max(first, dayOf(now));
+
+    const hold = (symbol) => {
+        const rows = (candles[symbol] || []).map((r) => ({ day: dayOf(r.t), open: r.open, close: r.close })).sort((a, b) => a.day - b.day);
+        const base = rows.find((r) => r.day === first)?.open;
+        if (!(base > 0)) return null;
+        return (day) => {
+            let close = base;
+            for (const r of rows) {
+                if (r.day > day) break;
+                close = r.close;
+            }
+            return (close / base - 1) * 100;
+        };
+    };
+    const btc = hold('BTCUSDT');
+    const holds = Object.keys(caps).map((symbol) => [symbol, hold(symbol)]);
+    const basketOk = holds.every(([, fn]) => fn);
+
+    const closed = chronological(trades).filter((t) => t.closedAt);
+    const days = [];
+    for (let day = first; day <= last; day += 1) {
+        const realized = closed.filter((t) => dayOf(t.closedAt) <= day).reduce((sum, t) => sum + t.pnl, 0);
+        const pnl = realized + (day === last ? openPnl : 0);
+        days.push({
+            day: day * DAY_MS,
+            bot: (pnl / capital) * 100,
+            btc: btc ? btc(day) : null,
+            basket: basketOk ? holds.reduce((sum, [symbol, fn]) => sum + (caps[symbol] / capital) * fn(day), 0) : null
+        });
+    }
+    return { capital, start, days, last: days.at(-1) };
+}

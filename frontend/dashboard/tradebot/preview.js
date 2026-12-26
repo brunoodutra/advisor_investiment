@@ -24,6 +24,13 @@ const api = {
         return Promise.resolve(data);
     },
     config: async () => sampleConfig,
+    marketHistory: async (symbols, startMs) => {
+        const days = Math.ceil((Date.now() - startMs) / 86400000) + 1;
+        return Object.fromEntries(symbols.map((s, k) => [s, Array.from({ length: days }, (_, i) => {
+            const base = 100 * (1 - 0.0045 * i * (1 + k / 8) + Math.sin(i / 4 + k) * 0.03);
+            return { t: startMs - (startMs % 86400000) + i * 86400000, open: i ? base : 100, close: base };
+        })]));
+    },
     candles: async () => Array.from({ length: 48 }, (_, i) => 50000 + Math.sin(i / 5) * 400 + i * 8)
 };
 const bot = createTradeBot(document.getElementById('trade-bot-page'), { api, storage: null, intervalMs: 3600000 });

@@ -49,6 +49,7 @@ export function sampleDashboard({ now = Date.now(), closed = 34, open = 3, statu
     });
     return {
         bot_status: status,
+        config: { max_allocation_per_crypto: { BTCUSDT: 400, ETHUSDT: 250, SOLUSDT: 220, XRPUSDT: 240, ADAUSDT: 250 } },
         environment: { trading_mode: paper ? 'PAPER' : 'REAL', market_mode: 'SPOT', is_paper: paper },
         summary: { active_positions: open, open_margin_usd: open * 100, open_pnl_usd: 0.9, realized_pnl_usd: 12 },
         closed_trades,

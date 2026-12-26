@@ -32,6 +32,7 @@ export function createTradeBot(root, { api, isActive = () => true, intervalMs = 
         hsort: { key: 'closed', dir: 'desc' },
         page: 1,
         filters: {},
+        bench: { status: 'idle', key: '', candles: {} },
         failures: 0
     };
     let timer = null;
@@ -109,6 +110,37 @@ export function createTradeBot(root, { api, isActive = () => true, intervalMs = 
         patch(banner, message ? `<span>${esc(message)}</span><button type="button" class="tbx-btn tbx-btn--small" data-action="retry" data-key="retry">Tentar de novo</button>` : '');
     }
 
+    function benchmarkView(all, open, t) {
+        const series = m.benchmarkSeries({
+            trades: all,
+            openPnl: open.reduce((sum, p) => sum + (p.pnl || 0), 0),
+            caps: m.capitalCaps(ui.data),
+            candles: ui.bench.candles,
+            now: t
+        });
+        return v.benchmark(series, ui.bench.status === 'idle' ? 'loading' : ui.bench.status);
+    }
+
+    async function loadBenchmark(force = false) {
+        const all = m.closedTrades(ui.data || {});
+        const start = m.benchmarkStart(all);
+        const symbols = Object.keys(m.capitalCaps(ui.data));
+        if (start === null || !symbols.length || !api.marketHistory) return;
+        const key = `${Math.floor(start / m.DAY_MS)}:${symbols.join(',')}`;
+        if (!force && ui.bench.key === key && ui.bench.status !== 'error') return;
+        ui.bench = { status: 'loading', key, candles: {} };
+        render();
+        try {
+            const candles = await api.marketHistory(['BTCUSDT', ...symbols.filter((s) => s !== 'BTCUSDT')], start);
+            if (stopped) return;
+            ui.bench = { status: 'ok', key, candles };
+        } catch {
+            if (stopped) return;
+            ui.bench = { status: 'error', key, candles: {} };
+        }
+        render();
+    }
+
     function render() {
         renderStatus();
         const content = $('content');
@@ -125,7 +157,7 @@ export function createTradeBot(root, { api, isActive = () => true, intervalMs = 
         $('pos-count').textContent = open.length || '';
         patch($('positions'), v.positions(open, { botRunning: running(), sort: ui.sort, now: t }));
         patch($('recent'), v.recent(all));
-        patch($('equity'), v.equity(all, ui.chart));
+        patch($('equity'), ui.chart === 'benchmark' ? benchmarkView(all, open, t) : v.equity(all, ui.chart));
 
         const period = m.byPeriod(all, ui.period, t);
         const periodLabel = v.PERIODS.find(([d]) => d === ui.period)[1];
@@ -462,6 +494,7 @@ export function createTradeBot(root, { api, isActive = () => true, intervalMs = 
         if (d.action === 'close-all') return closeAll();
         if (d.action === 'config') return showConfig();
         if (d.action === 'retry') return refresh();
+        if (d.action === 'benchmark-retry') return loadBenchmark(true);
         if (d.action === 'csv') return downloadCsv();
         if (d.action === 'clear-filters') {
             ui.filters = {};
@@ -477,6 +510,7 @@ export function createTradeBot(root, { api, isActive = () => true, intervalMs = 
         } else if (d.chart) {
             ui.chart = d.chart;
             press('[data-chart]', 'chart', ui.chart);
+            if (ui.chart === 'benchmark') loadBenchmark();
         } else if (d.sort) ui.sort = flip(ui.sort, d.sort);
         else if (d.hsort) ui.hsort = flip(ui.hsort, d.hsort);
         else if (d.page) ui.page = Number(d.page);

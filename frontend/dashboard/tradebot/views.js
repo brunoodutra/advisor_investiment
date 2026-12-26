@@ -1,7 +1,7 @@
 /** Geração de HTML. Todo texto vindo da API passa por escapeHtml. */
 import { escapeHtml as esc } from '../utils.js';
 import * as f from './format.js';
-import { barChart, lineChart } from './charts.js';
+import { barChart, lineChart, multiLineChart } from './charts.js';
 import * as m from './model.js';
 
 export const PERIODS = [
@@ -44,6 +44,7 @@ export function shell() {
             <button type="button" data-chart="equity" aria-pressed="true">Acumulado</button>
             <button type="button" data-chart="drawdown" aria-pressed="false">Queda</button>
             <button type="button" data-chart="daily" aria-pressed="false">Por dia</button>
+            <button type="button" data-chart="benchmark" aria-pressed="false">Contra o mercado</button>
           </div>
         </div>
         <div data-tb="equity"></div>
@@ -75,7 +76,8 @@ export function shell() {
 </div>`;
 }
 
-const empty = (title, text) => `<div class="tbx-empty"><strong>${title}</strong><p>${text}</p></div>`;
+const empty = (title, text, retry = '') =>
+    `<div class="tbx-empty"><strong>${title}</strong><p>${text}</p>${retry ? `<button type="button" class="tbx-btn tbx-btn--small" data-action="${retry}">Tentar de novo</button>` : ''}</div>`;
 export const skeleton = () => `<div class="tbx-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>`;
 export const pnlHtml = (value, pct) =>
     value === null
@@ -160,6 +162,35 @@ export function equity(trades, kind) {
             ? `Distância do último pico: ${f.signedMoney(last)} · maior queda: ${f.signedMoney(Math.min(...series.map((p) => p.y)))}`
             : `Resultado acumulado: ${f.signedMoney(last)} desde ${f.dateTime(series[0].x)}`;
     return `${lineChart(series, { label: caption, tone: kind === 'drawdown' || last < 0 ? 'down' : 'up' })}<p class="tbx-caption">${caption}</p>`;
+}
+
+/** Bot contra só segurar BTC e os ativos do bot. `status`: loading | error | ok. */
+export function benchmark(series, status) {
+    if (status === 'loading') return skeleton();
+    if (!series) return empty('Sem base para comparar', 'A comparação precisa do primeiro fechamento e dos tetos por ativo da configuração do bot.');
+    if (status === 'error' || series.last.btc === null) return empty('Preços de mercado indisponíveis', 'Não foi possível buscar os preços agora. Tente de novo em instantes.', 'benchmark-retry');
+    const { last, capital, start } = series;
+    const pct = (value) => (value === null ? '—' : f.signedPct(value));
+    const chart = multiLineChart(
+        [
+            { cls: 'bot', values: series.days.map((d) => d.bot) },
+            { cls: 'btc', values: series.days.map((d) => d.btc) },
+            { cls: 'basket', values: series.days.map((d) => d.basket) }
+        ],
+        { label: `Resultado em % desde ${f.dateTime(start)}: bot ${pct(last.bot)}, só BTC ${pct(last.btc)}` }
+    );
+    const legend = [
+        ['bot', 'Bot', last.bot],
+        ['btc', 'Só BTC', last.btc],
+        ['basket', 'Os 5 ativos parados', last.basket]
+    ]
+        .filter(([, , value]) => value !== null)
+        .map(([cls, name, value]) => `<li><i class="tbx-swatch tbx-line--${cls}"></i>${name} <strong class="n tbx-${f.tone(value)}">${pct(value)}</strong></li>`)
+        .join('');
+    const gap = last.bot - last.btc;
+    const verdict = `${gap >= 0 ? 'Acima' : 'Abaixo'} de só segurar BTC por ${Math.abs(gap).toFixed(1).replace('.', ',')} pontos percentuais.`;
+    return `${chart}<ul class="tbx-legend">${legend}</ul>
+      <p class="tbx-caption">${verdict} Desde ${f.dateTime(start)}. Percentual sobre ${f.money(capital)}, a soma dos tetos por ativo da configuração (estimado). O bot passa parte do tempo sem posição e o resultado dele não desconta taxas da corretora.</p>`;
 }
 
 /* ---------- Diagnóstico ---------- */

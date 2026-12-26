@@ -66,8 +66,8 @@
 .tbx-list button:hover { background: var(--surface-2); }
 
 /* segmentos e abas */
-.tbx-seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-control); overflow: hidden; }
-.tbx-seg button { min-height: 28px; padding: 0 var(--space-3); background: transparent; border: 0; font-size: var(--text-sm); cursor: pointer; color: var(--text-muted); }
+.tbx-seg { display: inline-flex; max-width: 100%; overflow-x: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-control); }
+.tbx-seg button { min-height: 28px; padding: 0 var(--space-3); background: transparent; border: 0; font-size: var(--text-sm); cursor: pointer; white-space: nowrap; color: var(--text-muted); }
 .tbx-seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -2px var(--accent); }
 .tbx-tabbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); margin: var(--space-6) 0 var(--space-4); border-bottom: 1px solid var(--border); padding-bottom: var(--space-2); }
 .tbx-tabs { display: flex; gap: var(--space-4); }
@@ -93,6 +93,15 @@
 .tbx-chart--up .tbx-chart__area { fill: var(--profit); }
 .tbx-chart--down .tbx-chart__line { stroke: var(--loss); }
 .tbx-chart--down .tbx-chart__area { fill: var(--loss); }
+.tbx-line--bot { stroke: var(--accent); stroke-width: 2.5; }
+.tbx-line--btc { stroke: var(--text); }
+.tbx-line--basket { stroke: var(--text-muted); stroke-dasharray: 6 4; }
+.tbx-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); list-style: none; margin: var(--space-3) 0 0; padding: 0; font-size: var(--text-sm); }
+.tbx-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid; margin-right: var(--space-2); vertical-align: middle; }
+.tbx-swatch.tbx-line--basket { border-top-style: dashed; border-top-width: 2px; }
+.tbx-swatch.tbx-line--bot { border-top-color: var(--accent); }
+.tbx-swatch.tbx-line--btc { border-top-color: var(--text); }
+.tbx-swatch.tbx-line--basket { border-top-color: var(--text-muted); }
 .tbx-chart__bar.is-up { fill: var(--profit); }
 .tbx-chart__bar.is-down { fill: var(--loss); }
 .tbx-chart__level { stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }

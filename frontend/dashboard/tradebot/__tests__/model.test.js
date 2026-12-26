@@ -55,3 +55,41 @@ describe('formatação e CSV', () => {
         expect(m.toCsv([['=HYPERLINK("x")', -5, 'a,b']])).toBe('"\'=HYPERLINK(""x"")",-5,"a,b"');
     });
 });
+
+describe('bot contra o mercado', () => {
+    const day = 86_400_000;
+    const base = Date.UTC(2026, 0, 10);
+    const caps = { BTCUSDT: 100, ETHUSDT: 100 };
+    const rows = (...closes) => closes.map((close, i) => ({ t: base + i * day, open: i ? closes[i - 1] : 100, close }));
+    const trades = [t(10, { opened_at: new Date(base).toISOString(), closed_at: new Date(base + day).toISOString() })];
+
+    it('soma os tetos por ativo e ignora valores inválidos', () => {
+        expect(m.capitalCaps({ config: { max_allocation_per_crypto: { BTCUSDT: 100, ETHUSDT: 0, XRPUSDT: 'x' } } })).toEqual({ BTCUSDT: 100 });
+        expect(m.capitalCaps({})).toEqual({});
+    });
+
+    it('calcula o bot, só BTC e os ativos parados em % do capital', () => {
+        const s = m.benchmarkSeries({
+            trades,
+            openPnl: -4,
+            caps,
+            candles: { BTCUSDT: rows(95, 90, 80), ETHUSDT: rows(100, 100, 100) },
+            now: base + 2 * day + 1000
+        });
+        expect(s.capital).toBe(200);
+        expect(s.days.map((d) => d.bot)).toEqual([0, 5, 3]);
+        s.days.forEach((d, i) => expect(d.btc).toBeCloseTo([-5, -10, -20][i]));
+        expect(s.last.basket).toBeCloseTo(-10);
+    });
+
+    it('sem velas de um ativo não inventa a comparação dos 5', () => {
+        const s = m.benchmarkSeries({ trades, caps, candles: { BTCUSDT: rows(95, 90) }, now: base + day });
+        expect(s.last.btc).toBeCloseTo(-10);
+        expect(s.last.basket).toBeNull();
+    });
+
+    it('sem histórico ou sem tetos não há comparação', () => {
+        expect(m.benchmarkSeries({ trades: [], caps, now: base })).toBeNull();
+        expect(m.benchmarkSeries({ trades, caps: {}, now: base })).toBeNull();
+    });
+});

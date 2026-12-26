@@ -150,4 +150,40 @@ describe('tela do Trade Bot', () => {
         await bot.refresh();
         expect(root.querySelector('img, script')).toBeNull();
     });
+
+    it('Contra o mercado: busca os preços uma vez e mostra bot, BTC e os 5 ativos', async () => {
+        const day = 86_400_000;
+        const marketHistory = vi.fn(async (symbols, start) =>
+            Object.fromEntries(symbols.map((s) => [s, Array.from({ length: 60 }, (_, i) => ({ t: start - (start % day) + i * day, open: 100, close: 100 - i * 0.2 }))]))
+        );
+        make(sampleDashboard(), { marketHistory });
+        await bot.refresh();
+        q('[data-chart="benchmark"]').click();
+        await flush();
+        await flush();
+        expect(marketHistory).toHaveBeenCalledTimes(1);
+        expect(marketHistory.mock.calls[0][0][0]).toBe('BTCUSDT');
+        const legend = text('[data-tb="equity"] .tbx-legend');
+        expect(legend).toContain('Bot');
+        expect(legend).toContain('Só BTC');
+        expect(legend).toContain('Os 5 ativos parados');
+        expect(text('[data-tb="equity"]')).toContain('estimado');
+        q('[data-chart="equity"]').click();
+        q('[data-chart="benchmark"]').click();
+        await flush();
+        expect(marketHistory).toHaveBeenCalledTimes(1);
+    });
+
+    it('Contra o mercado: falha ao buscar preços mostra aviso e permite tentar de novo', async () => {
+        const marketHistory = vi.fn().mockRejectedValueOnce(new Error('rede')).mockResolvedValue({});
+        make(sampleDashboard(), { marketHistory });
+        await bot.refresh();
+        q('[data-chart="benchmark"]').click();
+        await flush();
+        await flush();
+        expect(text('[data-tb="equity"]')).toContain('Preços de mercado indisponíveis');
+        q('[data-action="benchmark-retry"]').click();
+        await flush();
+        expect(marketHistory).toHaveBeenCalledTimes(2);
+    });
 });

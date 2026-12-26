@@ -51,3 +51,20 @@ export function priceChart(closes, { entry, stop, target }) {
       ${level(entry, 'is-entry')}${level(stop, 'is-stop')}${level(target, 'is-target')}
       <polyline class="tbx-chart__line" points="${closes.map((c, i) => `${x(i).toFixed(1)},${y(c).toFixed(1)}`).join(' ')}"/></svg>`;
 }
+
+/** Várias linhas na mesma escala (%). `lines`: [{ cls, values: [número|null] }]. */
+export function multiLineChart(lines, { label }) {
+    const all = lines.flatMap((l) => l.values.filter((v) => v !== null));
+    const length = Math.max(...lines.map((l) => l.values.length));
+    if (!all.length || length < 2) return '';
+    const y = scale(all);
+    const x = (i) => P + (i / (length - 1)) * (W - 2 * P);
+    const paths = lines
+        .map((l) => {
+            const pts = l.values.map((v, i) => (v === null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean);
+            return pts.length > 1 ? `<polyline class="tbx-chart__line tbx-line--${l.cls}" points="${pts.join(' ')}"/>` : '';
+        })
+        .join('');
+    return `<svg class="tbx-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${label}">
+      <line class="tbx-chart__zero" x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>${paths}</svg>`;
+}
