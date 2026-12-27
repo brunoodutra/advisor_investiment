@@ -7,7 +7,7 @@ import { renderCryptoCards, showPage, toggleViewMode, preloadRecommendations, sh
 import { changeCrypto, changeTimeframe, home_dashboard, loadLightweightChart, openSettings, resetSettings, saveSettings, toggleRuler, showRulerInfo, clearRuler } from './chart.js';
 import { renderMarketExitCard, showMarketExitPage } from './marketExit.js';
 import { toggleMAPanel, applyMASettings, clearAllMA, handlePeriodCheckboxChange, updateMAToggleButtonState, toggleMovingAverages, toggleFibonacci, toggleRSI, toggleMACD } from './indicatorControls.js';
-import { initAuth, wireAuthUI, goToLogin, login, logout } from './auth.js';
+import { initAuth, wireAuthUI, goToLogin, login, logout, getSupabaseClient } from './auth.js';
 import { loadUserSettings, saveUserSettings } from './userSettings.js';
 import { refreshAlerts, wireAlertsUI } from './alerts.js';
 import { initAIChat, openAIChat } from './chat.js';
@@ -17,6 +17,7 @@ import { createShell } from './shell.js';
 import { initTheme, toggleTheme } from './theme.js';
 import { initRiskSelects, onRiskProfileChange, setRiskProfile } from './riskProfile.js';
 import { navIdForPage } from './navItems.js';
+import { initTour } from './tour/index.js';
 
 let shell = null;
 let authResolved = false;
@@ -88,6 +89,12 @@ async function bootSessionLayer() {
     await refreshAlerts();
     wireAlertsUI();
     initAIChat();
+    initTour({
+        getContext: () => ({ ...planCtx(), page: state.currentPage }),
+        goToPage: (page) => (page === 'crypto' ? showCryptoDetail('bitcoin') : home_dashboard()),
+        sheet: shell?.sheet,
+        getClient: getSupabaseClient
+    });
 }
 
 function wireDashboardChrome() {

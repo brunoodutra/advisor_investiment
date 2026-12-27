@@ -34,3 +34,19 @@ alter table public.profiles drop constraint if exists profiles_plan_check;
 alter table public.profiles drop column if exists plan;
 ```
 Remover `SUPABASE_URL`/`SUPABASE_ANON_KEY` do `.env` desliga o caminho por JWT (o token do operador segue funcionando).
+
+## 5. Preferências do usuário (estado do tour de primeiro acesso)
+Opcional: sem esta tabela o tour funciona igual, guardando o estado só no `localStorage` do navegador
+(o servidor só faz o "já vi" acompanhar a conta entre dispositivos).
+
+1. **Aplicar:** SQL Editor → colar `supabase/migrations/add_user_preferences.sql` → Run. Cria `public.user_preferences`
+   (`user_id` pk → `auth.users`, `tour_status` `completed|skipped`, `tour_version`, `updated_at`) com RLS: cada usuário
+   lê/insere/atualiza só a própria linha; `anon` não tem acesso.
+2. **Conferir** (deve listar 3 policies): `select policyname from pg_policies where tablename = 'user_preferences';`
+3. **Testar:** logado, concluir ou pular o tour; depois `select * from public.user_preferences;` (SQL Editor) mostra a linha.
+   Em outro navegador com a mesma conta o tour não reaparece.
+4. **Reabrir o tour:** menu da conta (desktop) ou "Mais" (celular) → "Ver o tour de novo". Não altera a linha até concluir/pular de novo.
+5. **Forçar o tour para uma conta:** `delete from public.user_preferences where user_id = '<uuid>';` e recarregar.
+6. **Novos passos:** subir `TOUR_VERSION` em `frontend/dashboard/tour/steps.js` e marcar os passos novos com `since: <nova versão>`;
+   quem já viu o tour só vê os novos.
+7. **Rollback:** `drop table if exists public.user_preferences;` (o tour volta a usar só o `localStorage`).

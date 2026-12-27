@@ -79,7 +79,7 @@ export function createShell({ getContext, onNavigate, onAction }) {
             items.forEach((item) => list.appendChild(navButton(item, 'sheet-item')));
             sheetBody.appendChild(list);
         }
-        const label = h('label', { cls: 'sheet-item sheet-field' }, [h('span', { text: 'Perfil de risco' })]);
+        const label = h('label', { cls: 'sheet-item sheet-field', attrs: { 'data-tour': 'risk-profile' } }, [h('span', { text: 'Perfil de risco' })]);
         const select = h('select', { cls: 'sheet-select', attrs: { 'data-risk-select': '' } });
         fillRiskOptions(select);
         label.appendChild(select);

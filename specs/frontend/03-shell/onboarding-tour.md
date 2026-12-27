@@ -1,6 +1,7 @@
 # Tour de primeiro acesso ao dashboard
 
-Status: plano (somente especificação, nada implementado). Escopo: `frontend/dashboard/`.
+Status: **implementado** em `frontend/dashboard/tour/` (steps, engine, view, storage, index, tour.css, testes em `__tests__/`). Escopo: `frontend/dashboard/`.
+Os textos e a numeração abaixo (seção 3) refletem a implementação; o resto é o plano original (decisões que mudaram estão marcadas).
 
 ## 1. Decisão: implementação própria x biblioteca
 
@@ -23,30 +24,29 @@ Fallback: se o tempo apertar, driver.js é a escolha de menor risco (menor, sem 
 - **Primeiro acesso:** ao terminar o boot do dashboard (após `auth.js` resolver a sessão e a primeira renderização dos cards), se `tour_state` não indica conclusão da versão atual. Atraso curto (~600 ms) e só se `document.visibilityState === 'visible'` e nenhum modal aberto (`#settings-modal`, `#ai-chat-modal`, login).
 - **Logado:** preferência em Supabase (tabela `user_preferences`, seção 5), leitura junto ao carregamento do perfil. localStorage é cache/fallback se a rede falhar ou a tabela não existir; em conflito, vale o valor mais recente (`updated_at`).
 - **Visitante/demo:** só localStorage, chave `cdp.tour.v1` com `{ version, status, completedAt }`. Ao logar, se o servidor não tem registro mas o local tem `completed|skipped`, migra o local para o servidor (evita repetir o tour).
-- **Reabrir:** item "Ver tour de novo" em Configurações (`#settings-modal`) e, no menu mobile, ao lado de "Configurações". Reabrir ignora o estado salvo e não o altera, até concluir ou pular de novo.
+- **Reabrir:** item "Ver o tour de novo" no menu da conta (desktop) e na folha "Mais" (celular); dispara `window.dispatchEvent(new CustomEvent('cdp:tour-restart'))`. Reabrir ignora o estado salvo e não o altera, até concluir ou pular de novo.
 - **Pular:** botão "Pular tour" em todos os passos, Esc e fechar (X) contam como `skipped`. Não reaparece automaticamente.
 - **Concluir:** último passo "Concluir" grava `completed`.
 - **Versionamento:** `TOUR_VERSION` (inteiro) no código. Reaparece automaticamente só se `stored.version < TOUR_VERSION` **e** o novo conjunto tem passos marcados `since: N` > versão salva; nesse caso mostra apenas os passos novos ("Novidades"). Mudança de texto não incrementa a versão.
 - **Não disparar:** em viewport < 320 px, durante erro de boot, ou com `?notour=1` (útil em e2e).
 
-## 3. Passos (8, curtos; textos em pt-BR)
+## 3. Passos (no máximo 8 por usuário; textos em pt-BR)
 
-Todos os alvos são resolvidos por seletor no momento do passo. Passo cujo alvo não existe ou está oculto (`offsetParent === null`, `hidden`) é **pulado**, sem erro e sem contar no "x de y" (o total é recalculado ao montar a lista).
+Alvos por `data-tour` (o 1º elemento **visível** vence: o menu existe duplicado, desktop e barra inferior do celular). Passo com alvo ausente/oculto ou navegação que falha é **pulado** sem erro e o total ("Passo X de Y") encolhe. Portfólio está oculto (`FEATURES.portfolio=false`): sem passo.
 
-| # | id | Alvo | Página | Título | Texto |
+| # | id | `data-tour` | Página | Título | Observação |
 |---|---|---|---|---|---|
-| 1 | `welcome` | nenhum (card central) | dashboard | Bem-vindo ao CryptoDash Pro | Em 1 minuto você vê onde estão os sinais, o gráfico, a IA e os alertas. Tudo aqui é informativo e não é recomendação de investimento: a decisão é sempre sua. |
-| 2 | `assets` | `#crypto-cards` | dashboard | Seus ativos | Cada card mostra o preço e o sinal do modelo para o ativo. Clique em um card para abrir a página do ativo. |
-| 3 | `verdict` | `#book-verdict` | dashboard | Leitura do mercado | Resumo do ciclo de mercado em linguagem simples. É risco de ciclo, não ordem de compra ou venda. |
-| 4 | `chart` | `[data-block="chart"]` (abre a página do ativo antes, ver abaixo) | crypto | Gráfico e indicadores | Candles, indicadores e marcações das recomendações. Use os botões de indicadores para ligar ou desligar o que quiser ver. |
-| 5 | `reco` | `[data-block="recommendation"]` | crypto | Recomendação da IA | Mostra o sinal, a confiança e o motivo. Pode errar; use como informação a mais, não como garantia de resultado. |
-| 6 | `chat` | `#open-ai-chat-btn` (desktop) ou `#mobile-nav-toggle` + `#open-ai-chat-btn-mobile` | qualquer | Chat com a IA | Pergunte sobre o gráfico, os indicadores e a recomendação atual. Você escolhe que contexto a IA recebe. |
-| 7 | `alerts` | `#nav-alerts` | qualquer | Alertas | Crie alertas de preço para ser avisado sem ficar olhando a tela. |
-| 8 | `portfolio` | `#nav-portfolio` | qualquer | Portfólio simulado | Teste ideias com saldo simulado, sem usar dinheiro real. |
-| 9\* | `tradebot` | `#nav-trade-bot` | qualquer | Trade Bot (Premium) | Automação para quem tem acesso Premium. Envolve risco de perda; leia o aviso antes de ativar. **Condicional:** só entra se `access.js` do tradebot indicar premium/entitled. Para não-premium o passo é omitido (não vender no tour o que está bloqueado; o upsell fica na própria página). |
-| 10 | `settings` | `#open-settings-btn` + `#investmentProfile` | qualquer | Perfil de risco e configurações | Escolha seu perfil (conservador, moderado ou agressivo), timeframe e limite de confiança. Aqui também dá para rever este tour. |
+| 1 | `welcome` | `crypto-cards` | Mercado | Bem-vindo ao CryptoDash Pro | Une boas-vindas e "seus ativos". Traz o aviso "Informativo — você decide. Não é recomendação de investimento." em destaque; os demais passos o levam no rodapé do cartão. |
+| 2 | `chart` | `asset-chart` | Ativo (BTC) | Gráfico e indicadores | `prepare` abre o BTC; se falhar, pula. |
+| 3 | `recommendation` | `asset-recommendation` | Ativo (BTC) | Recomendação da IA | Sem garantia de resultado. |
+| 4 | `chat` | `chat-ia` | qualquer | Chat com a IA | |
+| 5 | `alerts` | `nav-alertas` | qualquer | Alertas | Honesto: alertas são cadastrados e listados; a checagem de preço com aviso **ainda não existe** (ver `audit-landing-vs-dashboard.md`). Atualizar o texto quando existir. |
+| 6 | `market-exit` | `nav-market-exit` | qualquer | Market Exit | `optional`: cai primeiro quando passa de 8 (premium). |
+| 7 | `risk-profile` | `risk-profile` | qualquer | Perfil de risco | No celular o seletor está na folha "Mais" (aberta/fechada pelo tour). |
+| 8 | `trade-bot` | `nav-trade-bot` | qualquer | Trade Bot | **Condicional:** só premium/owner (`canUseTradeBot`). No celular está na folha "Mais". |
+| 9 | `tour-again` | `account-menu` | qualquer | Ver o tour de novo | Último passo: indica onde reabrir (menu da conta; "Mais" no celular). |
 
-\* Total efetivo: 8 passos para não-premium (1,2,4,5,6,7,8,10; os passos 3 e 9 são opcionais: 3 entra só se `#book-verdict` estiver visível, 9 só premium). Ajuste final de contagem na implementação: manter **no máximo 8 visíveis**, cortando o passo 3 se premium.
+Contagem: free = 1,2,3,4,5,6,7,9 (8 passos). Premium/owner = 1,2,3,4,5,7,8,9 (8 passos; o `market-exit` opcional é cortado). Mudanças em relação ao plano inicial: "Seus ativos" foi fundido às boas-vindas; "Leitura do mercado" (`#book-verdict`) e "Portfólio simulado" saíram; "Configurações" virou "Perfil de risco" + "Ver o tour de novo".
 
 Navegação entre páginas: o passo declara `page: 'crypto'|'dashboard'|null` e `prepare()` opcional. Para o passo 4, `prepare` chama a função pública de navegação existente (`changeCrypto`/abrir ativo em `navigation.js`) com `bitcoin`; ao fim/pulo o tour volta para o dashboard (`home_dashboard()`). Nunca alterar estado do usuário (ativo selecionado persistido, perfil) sem restaurar.
 Mobile: passos 6–10 que apontam para itens de nav abrem o drawer (`#mobile-nav-drawer`) em `prepare()` e o fecham em `cleanup()`; alvo vira o equivalente `-mobile`.
@@ -104,7 +104,9 @@ Integração: `maybeStartTour` chamado uma vez após o boot e após login bem-su
 - integração: boot sem alvos (DOM mínimo) não lança; `?notour=1` não abre; botão "Ver tour de novo" abre mesmo com `completed`; não abre com modal aberto.
 - Mock de `getBoundingClientRect`/`ResizeObserver`; posição exata fica para verificação manual/e2e (checklist: 360 px, 768 px, 1280 px, tema claro/escuro, leitor de tela NVDA/VoiceOver).
 
-## 5. Migração SQL proposta (não executada)
+## 5. Migração SQL (não executada)
+
+**Implementada** em `supabase/migrations/add_user_preferences.sql` (como aplicar: `plan-setup.md`, seção 5). Diferenças do rascunho abaixo: sem `pending` (a linha só existe depois de concluir/pular), sem `tour_updated_at`/`created_at` (usa `updated_at`), policies só para `authenticated`. O rascunho fica como referência.
 
 Arquivo sugerido: `supabase/migrations/<timestamp>_user_preferences_tour.sql`
 
