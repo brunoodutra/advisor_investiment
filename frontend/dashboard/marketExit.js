@@ -7,6 +7,7 @@
 import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { fetchData } from './api.js';
+import { showPage } from './ui.js';
 import { formatLargeNumber, formatCurrency } from './utils.js';
 
 function unavailableIndicator(description = 'Dados indisponíveis') {
@@ -869,21 +870,12 @@ export function renderMarketExitCard(container) {
  * Mostra a página de Market Exit com todos os indicadores
  */
 export async function showMarketExitPage() {
-    // Esconde dashboard e mostra página de Market Exit
-    document.getElementById('dashboard-page').classList.remove('active');
-    document.getElementById('crypto-page').classList.remove('active');
-    
-    // Cria ou mostra página de Market Exit
-    let marketExitPage = document.getElementById('market-exit-page');
-    if (!marketExitPage) {
-        marketExitPage = document.createElement('div');
-        marketExitPage.id = 'market-exit-page';
-        marketExitPage.className = 'page-view';
-        document.body.appendChild(marketExitPage);
-    }
-    
-    marketExitPage.classList.add('active');
-    
+    // Uma única página ativa por vez (showPage esconde as demais e marca o item do menu).
+    showPage('market-exit');
+    const marketExitPage = document.getElementById('market-exit-page');
+    if (!marketExitPage) return;
+    marketExitPage.innerHTML = '<div class="container mx-auto px-4 py-8"><p class="text-gray-400" role="status">Carregando Market Exit…</p></div>';
+
     // Busca dados atualizados
     const marketExitData = await calculateMarketExitScore();
     
@@ -949,10 +941,7 @@ export async function showMarketExitPage() {
     `;
     
     // Adiciona event listener para voltar
-    window.closeMarketExitPage = () => {
-        marketExitPage.classList.remove('active');
-        document.getElementById('dashboard-page').classList.add('active');
-    };
+    window.closeMarketExitPage = () => showPage('dashboard');
 }
 
 /**

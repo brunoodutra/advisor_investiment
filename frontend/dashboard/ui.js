@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { fetchRecommendation, fetchTargetStop, fetchData, fetchCryptoData, fetchSpecificRecommendation, fetchSentimentAnalysis, fetchCryptoNews } from './api.js';
 import { loadLightweightChart} from './chart.js';
 import { goToLogin } from './authRedirect.js';
+import { applyActiveNav } from './navItems.js';
 import { safeHttpUrl, formatCurrency, formatLargeNumber, getIconUrls, setImageWithFallback } from './utils.js';
 
 function isCryptoLocked(cryptoId) {
@@ -680,34 +681,17 @@ export async function loadSentimentForList(crypto) {
  * @param {string} page The ID of the page to show.
  */
 export function showPage(page) {
-    // Hide all pages
+    // Esconde só as páginas; os botões do menu são marcados por applyActiveNav (aria-current).
     document.querySelectorAll('.page-view').forEach(p => p.classList.remove('active'));
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-    
-    // Show selected page
+
     const pageElement = document.getElementById(`${page}-page`);
     if (pageElement) {
         pageElement.classList.add('active');
     } else {
         console.error(`Elemento com ID ${page}-page não encontrado`);
     }
-    
-    // Try to find navigation element with different possible IDs - CORREÇÃO APLICADA
-    const possibleNavIds = [`nav-${page}`, `${page}-nav`, `nav_${page}`, `${page}_nav`];
-    let navElement = null;
-    
-    for (const navId of possibleNavIds) {
-        navElement = document.getElementById(navId);
-        if (navElement) break;
-    }
-    
-    if (navElement) {
-        navElement.classList.add('active');
-    } else {
-        console.warn(`Elemento de navegação para ${page} não encontrado. IDs tentados: ${possibleNavIds.join(', ')}`);
-        // Não gerar erro se não encontrar navegação
-    }
-    
+
+    applyActiveNav(page);
     state.currentPage = page;
 }
 
@@ -1084,19 +1068,6 @@ export function showNotification(message, type = 'info') {
 /**
  * Toggles the color theme of the dashboard.
  */
-export function toggleTheme() {
-    const body = document.body;
-    const icon = document.getElementById('theme-icon');
-    
-    if (body.classList.contains('light-theme')) {
-        body.classList.remove('light-theme');
-        icon.className = 'fas fa-moon';
-    } else {
-        body.classList.add('light-theme');
-        icon.className = 'fas fa-sun';
-    }
-}
-
 /**
  * Toggles the view mode between cards and list.
  */

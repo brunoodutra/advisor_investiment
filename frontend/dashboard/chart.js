@@ -5,6 +5,7 @@ import { IndicatorsManager } from './indicators.js';
 import { createRecommendationMarkers, normalizeTimeToCandle, updateCandleData, formatCurrency, normalizeUpdateIntervalMs } from './utils.js';
 import { showPage, loadCryptoRecommendation, loadCryptoSentiment, showRecommendationTooltip, showNotification } from './ui.js';
 import { saveUserSettings } from './userSettings.js';
+import { setRiskProfile } from './riskProfile.js';
 
 const darkThemeOptions = {
     chart: {
@@ -1077,6 +1078,7 @@ export async function saveSettings() {
     
     // Update state
     Object.assign(state.settings, newSettings);
+    setRiskProfile(newSettings.profile, { persist: false });
     
     // Save to localStorage
     localStorage.setItem('cryptoDashboardSettings', JSON.stringify(state.settings));
@@ -1141,6 +1143,7 @@ export async function resetSettings() {
     };
     
     Object.assign(state.settings, defaultSettings);
+    setRiskProfile(defaultSettings.profile, { persist: false });
     localStorage.setItem('cryptoDashboardSettings', JSON.stringify(state.settings));
     window.dispatchEvent(new CustomEvent('settings:changed'));
     let backendOk = true;

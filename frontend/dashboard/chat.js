@@ -278,6 +278,10 @@ function renderSessionBanners() {
     setInputLocked(locked, reason);
 }
 
+export function openAIChat() {
+    openModal();
+}
+
 function openModal() {
     const modal = el('ai-chat-modal');
     if (!modal) return;
@@ -768,7 +772,6 @@ async function handleSend() {
 export function initAIChat() {
     getOrCreateSessionId();
 
-    el('open-ai-chat-btn')?.addEventListener('click', openModal);
     el('open-ai-chat-chart-btn')?.addEventListener('click', openModal);
     el('close-ai-chat-btn')?.addEventListener('click', closeModal);
     el('ai-chat-clear-btn')?.addEventListener('click', clearMessages);

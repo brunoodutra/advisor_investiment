@@ -3,22 +3,34 @@ import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { normalizeUpdateIntervalMs } from './utils.js';
 import { fetchCryptoData, fetchFearGreedIndex, fetchGlobalData, fetchMarketExitData } from './api.js';
-import { renderCryptoCards, showPage, toggleTheme, toggleViewMode, preloadRecommendations, showCryptoDetail, showNotification, renderBookVerdict } from './ui.js';
+import { renderCryptoCards, showPage, toggleViewMode, preloadRecommendations, showCryptoDetail, showNotification, renderBookVerdict, loadCryptoRecommendation } from './ui.js';
 import { changeCrypto, changeTimeframe, home_dashboard, loadLightweightChart, openSettings, resetSettings, saveSettings, toggleRuler, showRulerInfo, clearRuler } from './chart.js';
 import { renderMarketExitCard, showMarketExitPage } from './marketExit.js';
 import { toggleMAPanel, applyMASettings, clearAllMA, handlePeriodCheckboxChange, updateMAToggleButtonState, toggleMovingAverages, toggleFibonacci, toggleRSI, toggleMACD } from './indicatorControls.js';
-import { initAuth, wireAuthUI, requireAuthThenNavigate, goToLogin } from './auth.js';
-import { loadUserSettings } from './userSettings.js';
+import { initAuth, wireAuthUI, goToLogin, login, logout } from './auth.js';
+import { loadUserSettings, saveUserSettings } from './userSettings.js';
 import { refreshAlerts, wireAlertsUI } from './alerts.js';
-import { initAIChat } from './chat.js';
+import { initAIChat, openAIChat } from './chat.js';
 import { renderTradeBotCard, showTradeBotPage } from './tradebot/index.js';
 import { canUseTradeBot } from './tradebot/access.js';
+import { createShell } from './shell.js';
+import { initTheme, toggleTheme } from './theme.js';
+import { initRiskSelects, onRiskProfileChange, setRiskProfile } from './riskProfile.js';
+import { navIdForPage } from './navItems.js';
+
+let shell = null;
+let authResolved = false;
+let settingsHydrated = false;
 
 let userSettingsSchemaNotified = false;
 
 document.addEventListener('DOMContentLoaded', function() {
+    initTheme();
     loadSettingsFromStorage();
+    initRiskSelects();
+    setRiskProfile(state.settings.profile, { persist: false, notify: false });
     wireDashboardChrome();
+    initShell();
     // Sessão primeiro: evita piscar o modo demonstração (só BTC) para quem já está logado.
     void bootSessionLayer();
 });
@@ -49,14 +61,23 @@ function bootDashboardSurfaces() {
 
 async function bootSessionLayer() {
     // A sessão vem do armazenamento local (rápido); o limite evita travar a tela se a rede falhar.
-    await Promise.race([initAuth(), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    await Promise.race([initAuth({ onResumePage: resumePage }), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    authResolved = true;
+    shell?.render();
     wireAuthUI();
     wireDemoUnlockUI();
     updateDemoLockUI();
 
     bootDashboardSurfaces();
 
+    window.addEventListener('plan:changed', () => {
+        shell?.render();
+        updateDemoLockUI();
+        renderTradeBotCardComponent();
+    });
+
     window.addEventListener('auth:changed', async () => {
+        shell?.render();
         await hydrateSettingsFromUser();
         await refreshAlerts();
         updateDemoLockUI();
@@ -117,23 +138,7 @@ console.log('🔧 Functions available globally:', {
     toggleMACD: typeof window.toggleMACD,
 });
 
-    // Add event listeners
-    document.getElementById('nav-dashboard').addEventListener('click', () => home_dashboard());
-    document.getElementById('nav-trade-bot').addEventListener('click', () => {
-        if (!canUseTradeBot(state.auth?.user)) return goToLogin('dashboard');
-        showTradeBotPage();
-    });
-    document.getElementById('nav-portfolio').addEventListener('click', () => requireAuthThenNavigate('portfolio'));
-    document.getElementById('nav-alerts').addEventListener('click', async () => {
-        showPage('alerts');
-        if (!state.auth?.user) {
-            showNotification('Você não está logado: alertas serão salvos localmente.', 'info');
-            await refreshAlerts();
-        }
-    });
-    document.getElementById('investmentProfile').addEventListener('change', (e) => updateProfile(e.target.value));
-    document.getElementById('open-settings-btn').addEventListener('click', () => openSettings());
-    document.getElementById('theme-toggle-btn').addEventListener('click', () => toggleTheme());
+    // Eventos dos itens do menu ficam em shell.js (delegação); aqui só o que é da página.
     document.getElementById('view-toggle-btn').addEventListener('click', () => toggleViewMode());
     document.getElementById('back-to-dashboard-btn').addEventListener('click', () => showPage('dashboard'));
     document.getElementById('crypto-selector').addEventListener('change', (e) => changeCrypto(e.target.value));
@@ -146,113 +151,78 @@ console.log('🔧 Functions available globally:', {
     document.getElementById('close-settings-btn').addEventListener('click', () => closeSettings());
     document.getElementById('save-settings-btn').addEventListener('click', () => saveSettings());
     document.getElementById('reset-settings-btn').addEventListener('click', () => resetSettings());
-
-    initMobileNav();
 }
 
-/* ==========================================================
-   Mobile Nav — Drawer Toggle + Espelhamento de Eventos
-   (botões mobile disparam o correspondente desktop)
-   ========================================================== */
-function initMobileNav() {
-    const toggleBtn = document.getElementById('mobile-nav-toggle');
-    const drawer = document.getElementById('mobile-nav-drawer');
+const planCtx = () => ({ user: state.auth?.user, plan: state.auth?.plan });
 
-    function syncToggleIcon() {
-        if (!toggleBtn) return;
-        const icon = toggleBtn.querySelector('i');
-        const open = drawer && !drawer.hidden && !drawer.classList.contains('hidden');
-        toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        toggleBtn.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
-        if (icon) icon.className = open ? 'fas fa-times' : 'fas fa-bars';
+/** Navegação única: menu, barra inferior, folha, logo e retorno do login passam por aqui. */
+async function navigateTo(id) {
+    if (id === 'chat-ia') return openAIChat();
+    if (state.currentPage === 'crypto' && id !== 'dashboard') home_dashboard(); // para o auto-update do gráfico e a régua
+    switch (id) {
+        case 'market-exit':
+            return showMarketExitPage();
+        case 'alerts':
+            showPage('alerts');
+            if (!state.auth?.user) {
+                showNotification('Você não está logado: alertas serão salvos localmente.', 'info');
+                await refreshAlerts();
+            }
+            return undefined;
+        case 'trade-bot':
+            if (!canUseTradeBot(state.auth?.user, state.auth?.plan)) return home_dashboard();
+            return showTradeBotPage();
+        default:
+            return home_dashboard();
     }
+}
 
-    function closeDrawer() {
-        if (drawer) {
-            drawer.classList.add('hidden');
-            drawer.hidden = true;
-        }
-        syncToggleIcon();
+/** Página guardada antes do login -> item de menu (página desconhecida ou oculta cai no Mercado). */
+function resumePage(page) {
+    const id = navIdForPage(page);
+    void navigateTo(id && id !== 'crypto' && id !== 'portfolio' ? id : 'dashboard');
+}
+
+function handleShellAction(action) {
+    switch (action) {
+        case 'settings': return openSettings();
+        case 'theme': return toggleTheme();
+        case 'tour': return window.dispatchEvent(new CustomEvent('cdp:tour-restart'));
+        case 'login': return login();
+        case 'signup': return login('signup');
+        case 'logout': return logout();
+        default: return undefined;
     }
+}
 
-    function openDrawer() {
-        if (drawer) {
-            drawer.classList.remove('hidden');
-            drawer.hidden = false;
-        }
-        syncToggleIcon();
-    }
-
-    if (toggleBtn && drawer) {
-        toggleBtn.addEventListener('click', () => {
-            const isOpen = !drawer.hidden && !drawer.classList.contains('hidden');
-            if (isOpen) closeDrawer();
-            else openDrawer();
-        });
-    }
-
-    // Mapa de id mobile → id desktop
-    const mirrorPairs = [
-        ['nav-dashboard-mobile',          'nav-dashboard'],
-        ['nav-trade-bot-mobile',          'nav-trade-bot'],
-        ['nav-portfolio-mobile',          'nav-portfolio'],
-        ['nav-alerts-mobile',             'nav-alerts'],
-        ['open-ai-chat-btn-mobile',       'open-ai-chat-btn'],
-        ['open-settings-btn-mobile',      'open-settings-btn'],
-        ['theme-toggle-btn-mobile',       'theme-toggle-btn'],
-        ['auth-login-btn-mobile',         'auth-login-btn'],
-        ['auth-logout-btn-mobile',        'auth-logout-btn'],
-    ];
-    mirrorPairs.forEach(([mobileId, desktopId]) => {
-        const mob = document.getElementById(mobileId);
-        const desk = document.getElementById(desktopId);
-        if (mob && desk) {
-            mob.addEventListener('click', (e) => {
-                e.preventDefault();
-                desk.click();
-                closeDrawer();
-            });
-        }
+function initShell() {
+    shell = createShell({
+        getContext: () => ({ ...planCtx(), ready: authResolved, page: state.currentPage }),
+        onNavigate: (id) => void navigateTo(id),
+        onAction: handleShellAction
     });
-
-    // Sincronizar select de perfil (mobile ↔ desktop) bidirecionalmente
-    const deskProfile = document.getElementById('investmentProfile');
-    const mobProfile  = document.getElementById('investmentProfile-mobile');
-    if (deskProfile && mobProfile) {
-        mobProfile.value = deskProfile.value;
-        deskProfile.addEventListener('change', () => { mobProfile.value = deskProfile.value; });
-        mobProfile.addEventListener('change',  () => { deskProfile.value = mobProfile.value; deskProfile.dispatchEvent(new Event('change')); });
-    }
-
-    // Sincronizar o contador de alertas do mobile com o desktop
-    const syncAlertBadge = () => {
-        const deskBadge = document.getElementById('alert-count');
-        const mobBadge  = document.getElementById('alert-count-mobile');
-        if (!deskBadge || !mobBadge) return;
-        mobBadge.style.display = deskBadge.style.display;
-        mobBadge.textContent   = deskBadge.textContent;
-    };
-    const observer = new MutationObserver(syncAlertBadge);
-    const deskBadge = document.getElementById('alert-count');
-    if (deskBadge) observer.observe(deskBadge, { attributes: true, childList: true, subtree: false, attributeFilter: ['style', 'id'] });
-    syncAlertBadge();
-
-    // Fechar drawer ao redimensionar para desktop (lg)
-    window.addEventListener('resize', () => {
-        if (window.innerWidth >= 1024) closeDrawer();
+    document.getElementById('brand-link')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        void navigateTo('dashboard');
     });
+    onRiskProfileChange((profile, { persist }) => {
+        // Só grava no servidor depois de hidratar, senão as configurações locais atropelam as remotas.
+        if (persist && state.auth?.user && settingsHydrated) {
+            saveUserSettings(state.settings).catch((error) => console.error('Falha ao salvar o perfil de risco:', error));
+        }
+        updateProfile(profile);
+    });
+    shell.render();
 }
 
 function updateDemoLockUI() {
     const banner = document.getElementById('demo-lock-banner');
-    if (!banner) return;
-    const loggedIn = Boolean(state.auth?.user);
-    banner.style.display = loggedIn ? 'none' : 'block';
-    // Trade Bot é do operador: não aparece para quem não está logado.
-    ['nav-trade-bot', 'nav-trade-bot-mobile', 'trade-bot-card-container'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = canUseTradeBot(state.auth?.user) ? '' : 'none';
-    });
+    if (banner) banner.style.display = state.auth?.user ? 'none' : 'block';
+    // Trade Bot: premium/owner. O menu já nem desenha o item; aqui o card da home e a página.
+    const allowed = canUseTradeBot(state.auth?.user, state.auth?.plan);
+    const card = document.getElementById('trade-bot-card-container');
+    if (card) card.style.display = allowed ? '' : 'none';
+    if (!allowed && state.currentPage === 'trade-bot') home_dashboard();
 }
 
 function wireDemoUnlockUI() {
@@ -283,11 +253,11 @@ async function hydrateSettingsFromUser() {
         if (loaded) {
             state.settings.updateInterval = normalizeUpdateIntervalMs(state.settings.updateInterval);
             localStorage.setItem('cryptoDashboardSettings', JSON.stringify(state.settings));
-            const profileSelect = document.getElementById('investmentProfile');
-            if (profileSelect) profileSelect.value = state.settings.profile;
+            setRiskProfile(state.settings.profile, { persist: false, notify: false });
             document.querySelectorAll('[data-timeframe]').forEach(btn => btn.classList.remove('active'));
             document.querySelector(`[data-timeframe="${state.settings.timeframe}"]`)?.classList.add('active');
         }
+        settingsHydrated = true;
     } catch (error) {
         console.error('Falha ao carregar configurações do usuário:', error);
         if (!userSettingsSchemaNotified && error?.code === 'PGRST205') {
@@ -309,7 +279,7 @@ function setDataIntervals() {
     dataIntervals.push(setInterval(fetchMarketExitData, CONFIG.updateIntervals.marketExit || 300000)); // 5 minutos default
     dataIntervals.push(setInterval(() => {
         // A tela do bot se atualiza sozinha (tradebot/app.js); aqui só o card da home.
-        if (!document.hidden && state.currentPage === 'dashboard') renderTradeBotCardComponent();
+        if (!document.hidden && state.currentPage === 'dashboard' && canUseTradeBot(state.auth?.user, state.auth?.plan)) renderTradeBotCardComponent();
     }, 30000));
 }
 
@@ -342,10 +312,6 @@ function closeSettings() {
     }
 }
 
-function showCreateAlert() {
-    // TODO: Implement this function
-}
-
 // Market Exit Card Component
 // Agora SINCRONA: só desenha dados. Request é responsabilidade de fetchMarketExitData().
 function renderMarketExitCardComponent() {
@@ -364,6 +330,10 @@ function renderMarketExitCardComponent() {
 async function renderTradeBotCardComponent() {
     const container = document.getElementById('trade-bot-card-container');
     if (!container) return;
+    if (!canUseTradeBot(state.auth?.user, state.auth?.plan)) {
+        container.textContent = '';
+        return;
+    }
 
     await renderTradeBotCard(container);
 

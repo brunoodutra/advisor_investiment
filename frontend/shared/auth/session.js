@@ -18,13 +18,13 @@ export async function getUser() {
 
 /**
  * Observa mudanças de sessão. Retorna função para cancelar.
- * @param {(event: string, user: any | null) => void} callback
+ * @param {(event: string, user: any | null, session: any | null) => void} callback
  */
 export function onAuthChange(callback) {
     const client = getClient();
     if (!client) return () => {};
     const { data } = client.auth.onAuthStateChange((event, session) => {
-        callback(event, session?.user ?? null);
+        callback(event, session?.user ?? null, session ?? null);
     });
     return () => data?.subscription?.unsubscribe();
 }

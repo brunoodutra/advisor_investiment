@@ -8,6 +8,9 @@ export function tradeBotAuthHeaders(extra = {}) {
     const headers = { Accept: 'application/json', ...extra };
     const token = CONFIG.tradeBotApiToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('TRADE_BOT_API_TOKEN') : '');
     if (token) headers['X-Trade-Bot-Token'] = token;
+    // JWT da sessão Supabase (só no cabeçalho: nunca em URL nem em log).
+    const accessToken = state.auth?.session?.access_token;
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     return headers;
 }
 

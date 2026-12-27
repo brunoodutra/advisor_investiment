@@ -3,6 +3,8 @@ import '../../shared/fonts.css';
 import '../../shared/tokens.css';
 import './tradebot.css';
 import { showPage } from '../ui.js';
+import { state } from '../state.js';
+import { canUseTradeBot } from './access.js';
 import { escapeHtml } from '../utils.js';
 import { createTradeBot, errorMessage } from './app.js';
 import { tradeBotApi } from './api.js';
@@ -18,6 +20,8 @@ export async function loadTradeBotDashboardPage() {
 }
 
 export async function showTradeBotPage() {
+    // A API é a barreira real; aqui só se evita abrir a tela para quem não tem o plano.
+    if (!canUseTradeBot(state.auth?.user, state.auth?.plan)) return;
     showPage('trade-bot');
     await loadTradeBotDashboardPage();
 }

@@ -34,15 +34,8 @@ function uuid() {
 }
 
 function setAlertBadge(count) {
-    const badge = document.getElementById('alert-count');
-    if (!badge) return;
-    if (!count) {
-        badge.style.display = 'none';
-        badge.textContent = '0';
-        return;
-    }
-    badge.style.display = 'inline-block';
-    badge.textContent = String(count);
+    // O shell (menu e barra inferior) escuta e atualiza todos os selos.
+    window.dispatchEvent(new CustomEvent('alerts:count', { detail: { count: count || 0 } }));
 }
 
 function formatCondition(alert) {

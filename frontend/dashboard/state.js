@@ -7,6 +7,7 @@ export let state = {
     auth: {
         user: null,
         session: null,
+        plan: 'free',
         redirectTo: null
     },
     cache: {},
