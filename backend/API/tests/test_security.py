@@ -71,6 +71,7 @@ def test_tool_do_bot_so_para_operador(monkeypatch):
 
 
 def test_chat_limita_requisicoes_e_tamanho(monkeypatch):
+    monkeypatch.setenv("CHAT_ALLOW_ANONYMOUS", "true")  # limites valem também no modo dev
     module, client = load_api(monkeypatch)
     module._CHAT_RATE_LIMIT = 2
     module._chat_hits.clear()

@@ -200,6 +200,12 @@ def _is_operator(request: Request) -> bool:
     return bool(provided) and hmac.compare_digest(provided.encode(), _trade_bot_api_token.encode())
 
 
+_chat_allow_anonymous = (os.getenv("CHAT_ALLOW_ANONYMOUS") or "").strip().lower() in ("1", "true", "yes")
+_CHAT_ACCOUNT_PATHS = ("/chat", "/chat/stream", "/chat/reset")
+if _chat_allow_anonymous:
+    print("[API] AVISO: CHAT_ALLOW_ANONYMOUS ativo. /chat aceita visitantes sem conta. Use só em dev.")
+
+
 def _cors_headers_for(request: Request) -> dict:
     origin = request.headers.get("origin") or ""
     if origin in _frontend_origins:
@@ -240,6 +246,21 @@ async def protect_trade_bot_mutations(request: Request, call_next):
         if status != 200:
             msg = {403: "Forbidden", 503: "Service unavailable"}.get(status, "Unauthorized")
             return JSONResponse({"detail": msg}, status_code=status, headers=_cors_headers_for(request))
+    if path in _CHAT_ACCOUNT_PATHS and request.method != "OPTIONS" and not _chat_allow_anonymous:
+        # Chat exige conta: token do operador ou JWT válido do Supabase (qualquer plano). Falha fechada.
+        if _is_operator(request):
+            return await call_next(request)
+        auth = request.headers.get("authorization") or ""
+        bearer = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not plan_auth.enabled():
+            return JSONResponse({"detail": "Service unavailable"}, status_code=503, headers=_cors_headers_for(request))
+        if not bearer:
+            return JSONResponse({"detail": "Unauthorized"}, status_code=401, headers=_cors_headers_for(request))
+        status, uid = await asyncio.to_thread(plan_auth.check_user, bearer)
+        if status != 200:
+            msg = {503: "Service unavailable"}.get(status, "Unauthorized")
+            return JSONResponse({"detail": msg}, status_code=status, headers=_cors_headers_for(request))
+        request.state.chat_user = uid
     return await call_next(request)
 
 
@@ -257,7 +278,8 @@ def _client_ip(request: Request) -> str:
 
 def _chat_rate_limited(request: Request) -> bool:
     now = time.time()
-    key = _client_ip(request)
+    uid = getattr(request.state, "chat_user", None)
+    key = f"user:{uid}" if uid else _client_ip(request)
     with _chat_hits_lock:
         hits = [t for t in _chat_hits.get(key, []) if now - t < 60]
         if len(hits) >= _CHAT_RATE_LIMIT:
@@ -631,6 +653,7 @@ def _get_trade_bot_dashboard():
             "leverage": leverage,
             "stop_loss": stop_loss,
             "take_profit": take_profit,
+            "protected": bool(trade.get("stop_loss_order_id")),
             "target_reached": bool(trade.get("target_reached")),
             "pnl_usd": round(current_pnl_usd, 4) if current_pnl_usd is not None else None,
             "pnl_percent": round(current_pnl_percent, 4) if current_pnl_percent is not None else None,

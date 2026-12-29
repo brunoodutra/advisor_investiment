@@ -104,3 +104,54 @@ def check_bearer(jwt: str) -> int:
 def clear_cache():
     with _cache_lock:
         _cache.clear()
+        _user_cache.clear()
+
+
+# --- Login simples (qualquer plano): só /auth/v1/user, sem ler profiles ---
+_user_cache: dict = {}
+
+
+def _lookup_user(jwt: str):
+    """(status, uid). 200 = JWT válido; 401 inválido; 503 indisponível."""
+    url, anon = _cfg()
+    headers = {"apikey": anon, "Authorization": f"Bearer {jwt}", "Accept": "application/json"}
+    try:
+        status, user = _http_get_json(f"{url}/auth/v1/user", headers)
+        if status in (401, 403):
+            return 401, None
+        if status != 200 or not isinstance(user, dict):
+            return 503, None
+        uid = str(user.get("id") or "")
+        if not _UUID_RE.match(uid):
+            return 401, None
+        return 200, uid
+    except Exception:
+        return 503, None
+
+
+def check_user(jwt: str):
+    """Valida um JWT de qualquer plano (free ou maior). Retorna (status, uid|None).
+
+    Falha fechada: Supabase não configurado/indisponível = 503; token ausente/inválido = 401.
+    Bloqueante (rodar em thread). Não depende da coluna `plan`.
+    """
+    if not enabled():
+        return 503, None
+    if not jwt or len(jwt) > 4096:
+        return 401, None
+    key = hashlib.sha256(jwt.encode()).hexdigest()
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _user_cache.get(key)
+        if hit and hit[0] > now:
+            return hit[1], hit[2]
+    status, uid = _lookup_user(jwt)
+    if status != 503:
+        with _cache_lock:
+            if len(_user_cache) >= CACHE_MAX_ENTRIES:
+                for k in [k for k, v in _user_cache.items() if v[0] <= now]:
+                    _user_cache.pop(k, None)
+                while len(_user_cache) >= CACHE_MAX_ENTRIES:
+                    _user_cache.pop(next(iter(_user_cache)), None)
+            _user_cache[key] = (now + CACHE_TTL_SECONDS, status, uid)
+    return status, uid

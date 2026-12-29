@@ -44,6 +44,8 @@ services:
       # Autorização por plano (JWT Supabase). Só anon/publishable key; nunca service role.
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      # Só dev: true libera o /chat para visitantes sem conta. Em produção deixe vazio.
+      CHAT_ALLOW_ANONYMOUS: ${CHAT_ALLOW_ANONYMOUS:-}
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
     healthcheck:
       test:
