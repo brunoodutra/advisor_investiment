@@ -14,7 +14,7 @@ O dashboard faz chamadas para `CONFIG.apis.recommendations` e, em produção, us
 
 Para cadastro/login + dados por usuário (preferências e alertas), o dashboard pode usar Supabase (Auth + Postgres) direto do browser com RLS.
 
-- Setup completo: [AUTH_SETUP.md](file:///b:/projects/cryptodash-pro_site/docs/AUTH_SETUP.md)
+- Setup completo: [AUTH_SETUP.md](AUTH_SETUP.md)
 
 ## Opção A (recomendada): Vercel (front) + Raspberry (API) via Cloudflare Tunnel
 

@@ -6,7 +6,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.0.0",
@@ -14,7 +18,12 @@
     "@supabase/supabase-js": "^2.45.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "jsdom": "^31.2.0",
+    "prettier": "^3.10.3",
     "vite": "^7.0.0",
     "vitest": "^5.1.2"
   }

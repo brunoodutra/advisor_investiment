@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { fetchData } from './api.js';
 import { loadLightweightChart } from './chart.js';
-import { loadCryptoRecommendation, showPage } from './ui.js';
+import { loadCryptoRecommendation, showNotification, showPage } from './ui.js';
 import { formatCurrency, formatLargeNumber, setImageWithFallback } from './utils.js';
 
 /**

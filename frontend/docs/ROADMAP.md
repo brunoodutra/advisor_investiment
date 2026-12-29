@@ -9,7 +9,7 @@ Este documento consolida tudo o que falta para deixar o produto “completo” e
   - Dados de mercado: Binance + CoinGecko + Fear&Greed
   - Recomendações: integração com sua API (`/last_recommendation`, `/recommendation_history`, `/last_target_stop`, etc.)
   - Proxy para produção: `/api/reco/*` (para evitar CORS e simplificar)
-- Guia de deploy inicial: [DEPLOYMENT.md](file:///b:/projects/cryptodash-pro_site/docs/DEPLOYMENT.md)
+- Guia de deploy inicial: [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ## 2) Objetivo (definição de “completo”)
 
@@ -92,7 +92,7 @@ Motivo:
 Alternativa:
 - API em VPS barata (mais estabilidade 24/7)
 
-Detalhes operacionais estão em [DEPLOYMENT.md](file:///b:/projects/cryptodash-pro_site/docs/DEPLOYMENT.md).
+Detalhes operacionais estão em [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 6) Pendências por área (backlog organizado)
 
@@ -185,5 +185,5 @@ Detalhes operacionais estão em [DEPLOYMENT.md](file:///b:/projects/cryptodash-p
 - Landing e dashboard abrem com HTTPS sem erros de console
 - Recomendações carregam via API (ou UI mostra indisponível com mensagem)
 - API tem `/health` e reinicia sozinha em falhas
-- Deploy reproduzível seguindo [DEPLOYMENT.md](file:///b:/projects/cryptodash-pro_site/docs/DEPLOYMENT.md)
+- Deploy reproduzível seguindo [DEPLOYMENT.md](DEPLOYMENT.md)
 
