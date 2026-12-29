@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../features.js', async (orig) => ({ FEATURES: { ...(await orig()).FEATURES, lightTheme: true } }));
+
 import { state } from '../state.js';
 import { createShell } from '../shell.js';
 import { THEME_KEY, applyTheme, getTheme, initTheme, toggleTheme } from '../theme.js';

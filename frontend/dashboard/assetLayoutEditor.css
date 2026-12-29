@@ -1,0 +1,117 @@
+/* Editor de layout da tela do ativo. Só vale com a classe de edição; fora dela nada muda.
+   Tokens em shared/tokens.css. Abaixo de 1200px o editor não existe (grade de uma coluna). */
+.asset-block--editing {
+    position: relative;
+    outline: 2px dashed var(--border-strong);
+    outline-offset: 4px;
+    border-radius: var(--radius-modal);
+}
+.asset-block--editing:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 4px;
+}
+.asset-block--editing[data-edit-mode] { outline: 3px solid var(--focus); }
+.asset-block--editing.is-dragging { opacity: 0.55; }
+
+.asset-edit {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: color-mix(in srgb, var(--bg) 35%, transparent);
+    border-radius: var(--radius-modal);
+}
+.asset-edit__label {
+    position: absolute;
+    top: var(--space-2);
+    left: 56px;
+    max-width: calc(100% - 120px);
+    padding: var(--space-1) var(--space-3);
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    color: var(--text);
+    font-size: var(--text-md);
+    font-weight: 600;
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.asset-edit__handle {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent);
+    color: var(--on-accent);
+    border-radius: var(--radius-control);
+    font-size: 20px;
+    line-height: 1;
+    touch-action: none;
+    user-select: none;
+}
+.asset-edit__handle--move { top: var(--space-2); left: var(--space-2); cursor: grab; }
+.asset-edit__handle--resize { right: var(--space-2); bottom: var(--space-2); cursor: nwse-resize; }
+.asset-edit__handle:active { cursor: grabbing; }
+
+.asset-ghost {
+    z-index: 4;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-start;
+    padding: var(--space-3);
+    border: 2px dashed var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border-radius: var(--radius-modal);
+    color: var(--accent);
+    font-size: var(--text-md);
+    font-weight: 600;
+}
+
+.asset-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    max-width: calc(100vw - 2 * var(--space-4));
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-modal);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    color: var(--text);
+    font-family: var(--font-ui);
+}
+.asset-bar__title { font-weight: 700; }
+.asset-bar__hint { color: var(--text-muted); font-size: var(--text-md); }
+.asset-bar__actions, .asset-bar__confirm { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.asset-bar__ask { font-size: var(--text-md); }
+.asset-bar__btn {
+    min-height: 44px;
+    padding: 0 var(--space-4);
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.asset-bar__btn--primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.asset-bar__btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.asset-bar[hidden], .asset-bar__confirm[hidden], .asset-bar__actions[hidden] { display: none; }
+
+body.asset-editing { padding-bottom: 96px; }
+
+@media (max-width: 1199px) {
+    /* Defesa extra: nunca mostrar nada do editor na grade de uma coluna. */
+    .asset-edit, .asset-ghost, .asset-bar { display: none !important; }
+    .asset-block--editing { outline: none; }
+}

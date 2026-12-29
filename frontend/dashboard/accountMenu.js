@@ -4,6 +4,7 @@
  * Texto vindo de fora (e-mail) entra só por textContent.
  */
 import { syncThemeControls } from './theme.js';
+import { FEATURES } from './features.js';
 
 export const ACCOUNT_ENTRIES = Object.freeze([
     { id: 'settings', label: 'Configurações', icon: 'fa-cog', action: 'settings' },
@@ -28,7 +29,7 @@ export function accountInitial(user) {
 
 /** @param {{user?: any}} ctx */
 export function getAccountEntries(ctx = {}) {
-    return ACCOUNT_ENTRIES.filter((e) => e.needs !== 'user' || ctx.user);
+    return ACCOUNT_ENTRIES.filter((e) => (e.needs !== 'user' || ctx.user) && (e.id !== 'theme' || FEATURES.lightTheme));
 }
 
 export function h(tag, { cls, text, attrs } = {}, children = []) {

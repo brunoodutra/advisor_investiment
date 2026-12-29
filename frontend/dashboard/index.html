@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="shell.css">
     <link rel="stylesheet" href="tour/tour.css">
+    <link rel="stylesheet" href="assetLayoutEditor.css">
     <style>
         /* Garante SPA: só a página .active aparece, mesmo se o CSS principal atrasar */
         .page-view { display: none !important; }
@@ -249,6 +250,9 @@
                     <option value="cardano">Cardano (ADA)</option>
                 </select>
                 <h2 class="text-3xl font-bold" id="crypto-title">Bitcoin</h2>
+                <button type="button" class="nav-btn" id="asset-layout-edit-btn" aria-pressed="false" hidden>
+                    <i class="fas fa-table-columns mr-2" aria-hidden="true"></i>Personalizar tela
+                </button>
             </div>           
             <div class="asset-grid" id="asset-grid">
                 <section class="asset-block" data-block="info" aria-label="Dados do ativo">
