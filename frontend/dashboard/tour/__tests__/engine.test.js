@@ -36,9 +36,9 @@ describe('selectSteps', () => {
         expect(premium.at(-1).id).toBe('tour-again');
     });
 
-    it('não promete notificação nos alertas e traz o aviso legal na boas-vindas', () => {
+    it('promete o alerta só com o painel aberto e traz o aviso legal na boas-vindas', () => {
         const alerts = TOUR_STEPS.find((s) => s.id === 'alerts');
-        expect(alerts.body).toMatch(/ainda não está ativa/);
+        expect(alerts.body).toMatch(/enquanto o painel estiver aberto/);
         expect(TOUR_STEPS[0].notice).toBe(true);
     });
 

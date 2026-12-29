@@ -110,6 +110,7 @@
 .tbx-chart__level.is-target { stroke: var(--profit); }
 .tbx-chart--price .tbx-chart__line { stroke: var(--text); }
 .tbx-caption { margin-top: var(--space-2) !important; color: var(--text-muted); font-size: var(--text-sm); }
+.tbx-planned { display: block; color: var(--text-muted); font-size: var(--text-sm); font-weight: 400; }
 
 /* diagnóstico */
 .tbx-diag { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch; }

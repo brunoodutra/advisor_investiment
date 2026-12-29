@@ -3,6 +3,11 @@ import { ensureAuthReady, getSupabaseClient, isLoggedIn } from './auth.js';
 import { showNotification } from './ui.js';
 import { CONFIG } from './config.js';
 import { escapeHtml } from './utils.js';
+import { fetchData } from './api.js';
+import { createModal } from './modalA11y.js';
+import {
+    CHECK_INTERVAL_MS, allowedForGuest, conditionText, runCheck, statusText, triggerMessage, validPrice
+} from './alertsEngine.js';
 
 let alertsSchemaNotified = false;
 
@@ -38,13 +43,6 @@ function setAlertBadge(count) {
     window.dispatchEvent(new CustomEvent('alerts:count', { detail: { count: count || 0 } }));
 }
 
-function formatCondition(alert) {
-    const op = alert.operator === 'gte' ? '>=' : alert.operator === 'lte' ? '<=' : alert.operator || '';
-    const price = typeof alert.target_price === 'number' ? alert.target_price : Number(alert.target_price);
-    const symbol = alert.crypto_symbol || '';
-    return `${symbol} ${op} ${price}`;
-}
-
 function renderAlerts() {
     const container = document.getElementById('alerts-list');
     if (!container) return;
@@ -57,14 +55,15 @@ function renderAlerts() {
 
     container.innerHTML = state.alerts.map(a => {
         const enabled = a.enabled !== false;
+        const triggered = !enabled && Boolean(a.last_triggered_at);
         return `
             <div class="flex items-center justify-between py-3 border-b border-gray-700">
                 <div>
-                    <div class="font-semibold">${formatCondition(a)}</div>
-                    <div class="text-xs text-gray-400">${enabled ? 'Ativo' : 'Pausado'}${a.note ? ` • ${escapeHtml(a.note)}` : ''}</div>
+                    <div class="font-semibold">${escapeHtml(conditionText(a))}</div>
+                    <div class="text-xs text-gray-400">${escapeHtml(statusText(a))}${a.note ? ` • ${escapeHtml(a.note)}` : ''}</div>
                 </div>
                 <div class="flex items-center space-x-2">
-                    <button class="nav-btn" data-alert-toggle="${escapeHtml(a.id)}">${enabled ? 'Pausar' : 'Ativar'}</button>
+                    <button class="nav-btn" data-alert-toggle="${escapeHtml(a.id)}">${enabled ? 'Pausar' : triggered ? 'Reativar' : 'Ativar'}</button>
                     <button class="nav-btn" data-alert-delete="${escapeHtml(a.id)}">Excluir</button>
                 </div>
             </div>
@@ -111,24 +110,53 @@ export async function refreshAlerts() {
     }
 }
 
-function openAlertModal() {
-    const modal = document.getElementById('alert-modal');
-    if (!modal) return;
-    modal.classList.remove('hidden');
-    modal.style.display = 'block';
+let alertModal = null;
 
+function getAlertModal() {
+    if (alertModal) return alertModal;
+    const overlay = document.getElementById('alert-modal');
+    if (!overlay) return null;
+    alertModal = createModal({
+        overlay,
+        labelledBy: 'alert-modal-title',
+        display: 'block',
+        initialFocus: () => document.getElementById('alert-price')
+    });
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay || e.target === overlay.firstElementChild) alertModal.close();
+    });
+    return alertModal;
+}
+
+function fillCryptoOptions() {
     const cryptoSel = document.getElementById('alert-crypto');
-    if (cryptoSel && !cryptoSel.dataset.ready) {
-        cryptoSel.innerHTML = CONFIG.cryptos.map(c => `<option value="${c.id}">${c.name} (${c.symbol})</option>`).join('');
-        cryptoSel.dataset.ready = '1';
-    }
+    if (!cryptoSel) return;
+    // Visitante: só BTC (alertas salvos no navegador).
+    const list = isLoggedIn() ? CONFIG.cryptos : CONFIG.cryptos.filter((c) => allowedForGuest(c.id));
+    cryptoSel.innerHTML = list.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.symbol)})</option>`).join('');
+}
+
+function openAlertModal() {
+    const modal = getAlertModal();
+    if (!modal) return;
+    fillCryptoOptions();
+    modal.open();
 }
 
 function closeAlertModal() {
-    const modal = document.getElementById('alert-modal');
-    if (!modal) return;
-    modal.classList.add('hidden');
-    modal.style.display = 'none';
+    getAlertModal()?.close();
+}
+
+/** Só no clique de salvar; falha silenciosa (alguns navegadores/celulares não têm a API). */
+function requestNotifyPermission() {
+    try {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            const r = Notification.requestPermission();
+            if (r && typeof r.catch === 'function') r.catch(() => {});
+        }
+    } catch {
+        /* sem suporte */
+    }
 }
 
 async function createAlertFromForm() {
@@ -143,10 +171,14 @@ async function createAlertFromForm() {
     const enabled = Boolean(document.getElementById('alert-enabled')?.checked);
 
     const crypto = CONFIG.cryptos.find(c => c.id === cryptoId);
-    const target_price = Number(priceStr);
+    const target_price = validPrice(priceStr);
 
-    if (!crypto || !operator || !Number.isFinite(target_price)) {
-        showNotification('Preencha os dados do alerta.', 'error');
+    if (!crypto || !operator || validPrice(priceStr) === null) {
+        showNotification('Preencha os dados do alerta. O preço-alvo precisa ser maior que zero.', 'error');
+        return;
+    }
+    if (!loggedIn && !allowedForGuest(crypto.id)) {
+        showNotification('Sem login, só é possível criar alertas para BTC.', 'error');
         return;
     }
 
@@ -175,12 +207,20 @@ async function createAlertFromForm() {
             note: payload.note,
             updated_at: payload.updated_at
         });
-        if (!error) {
-            savedRemote = true;
-        } else if (!alertsSchemaNotified && error?.code === 'PGRST205') {
-            alertsSchemaNotified = true;
-            showNotification('Supabase: tabela alerts não existe. Execute supabase/schema.sql no SQL Editor e recarregue.', 'error');
+        if (error) {
+            console.error('Falha ao salvar alerta:', error);
+            showNotification(
+                error?.code === 'PGRST205'
+                    ? 'Supabase: tabela alerts não existe. Execute supabase/schema.sql no SQL Editor e recarregue.'
+                    : 'Não foi possível salvar o alerta na sua conta. Tente de novo.',
+                'error'
+            );
+            return;
         }
+        savedRemote = true;
+    } else if (loggedIn) {
+        showNotification('Não foi possível salvar o alerta na sua conta. Tente de novo.', 'error');
+        return;
     }
 
     if (!savedRemote) {
@@ -190,8 +230,9 @@ async function createAlertFromForm() {
     }
 
     closeAlertModal();
-    showNotification(savedRemote ? 'Alerta criado.' : 'Alerta criado localmente (offline).', 'success');
+    showNotification(savedRemote ? 'Alerta criado.' : 'Alerta criado neste navegador.', 'success');
     await refreshAlerts();
+    checkAlertsNow();
 }
 
 async function deleteAlert(id) {
@@ -202,9 +243,14 @@ async function deleteAlert(id) {
     let deletedRemote = false;
     if (loggedIn && supabase) {
         const { error } = await supabase.from('alerts').delete().eq('id', id);
-        if (!error) {
-            deletedRemote = true;
+        if (error) {
+            showNotification('Não foi possível excluir o alerta. Tente de novo.', 'error');
+            return;
         }
+        deletedRemote = true;
+    } else if (loggedIn) {
+        showNotification('Não foi possível excluir o alerta. Tente de novo.', 'error');
+        return;
     }
 
     if (!deletedRemote) {
@@ -212,7 +258,7 @@ async function deleteAlert(id) {
         writeLocalAlerts(next);
     }
 
-    showNotification(deletedRemote ? 'Alerta excluído.' : 'Alerta excluído localmente (offline).', 'success');
+    showNotification('Alerta excluído.', 'success');
     await refreshAlerts();
 }
 
@@ -225,27 +271,109 @@ async function toggleAlert(id) {
     if (!alert) return;
 
     const nextEnabled = !(alert.enabled !== false);
+    // Reativar limpa a data do disparo anterior.
+    const patch = nextEnabled ? { enabled: true, last_triggered_at: null } : { enabled: false };
     let updatedRemote = false;
     if (loggedIn && supabase) {
         const { error } = await supabase
             .from('alerts')
-            .update({ enabled: nextEnabled, updated_at: new Date().toISOString() })
+            .update({ ...patch, updated_at: new Date().toISOString() })
             .eq('id', id);
-        if (!error) {
-            updatedRemote = true;
+        if (error) {
+            showNotification('Não foi possível atualizar o alerta. Tente de novo.', 'error');
+            return;
         }
+        updatedRemote = true;
+    } else if (loggedIn) {
+        showNotification('Não foi possível atualizar o alerta. Tente de novo.', 'error');
+        return;
     }
 
     if (!updatedRemote) {
         const current = readLocalAlerts();
         const idx = current.findIndex(a => String(a.id) === String(id));
         if (idx >= 0) {
-            current[idx] = { ...current[idx], enabled: nextEnabled, updated_at: new Date().toISOString() };
+            current[idx] = { ...current[idx], ...patch, updated_at: new Date().toISOString() };
             writeLocalAlerts(current);
         }
     }
 
     await refreshAlerts();
+    if (nextEnabled) checkAlertsNow();
+}
+
+/* ---------- checagem de preço (painel aberto, sem backend) ---------- */
+
+async function fetchSpotPrice(binanceSymbol) {
+    const bases = [CONFIG.apis.binance, 'https://data-api.binance.vision/api/v3'];
+    const urls = bases.map((b) => `${b}/ticker/price?symbol=${encodeURIComponent(binanceSymbol)}`);
+    const data = await fetchData(urls, null, 0, { timeoutMs: 8000 });
+    return data?.price ?? null;
+}
+
+/** Disparo único: grava enabled=false + last_triggered_at; true só se ESTA chamada gravou (evita duplicar entre abas). */
+async function claimTrigger(alert) {
+    const now = new Date().toISOString();
+    const supabase = getSupabaseClient();
+    if (isLoggedIn()) {
+        if (!supabase) return false;
+        const { data, error } = await supabase
+            .from('alerts')
+            .update({ enabled: false, last_triggered_at: now, updated_at: now })
+            .eq('id', alert.id)
+            .eq('enabled', true)
+            .select('id');
+        return !error && Array.isArray(data) && data.length > 0;
+    }
+    const current = readLocalAlerts();
+    const idx = current.findIndex((a) => String(a.id) === String(alert.id));
+    if (idx < 0 || current[idx].enabled === false) return false;
+    current[idx] = { ...current[idx], enabled: false, last_triggered_at: now, updated_at: now };
+    writeLocalAlerts(current);
+    return true;
+}
+
+function notifyTriggered(alert, price) {
+    const message = triggerMessage(alert, price);
+    showNotification(message, 'success'); // aviso na tela sempre
+    try {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification('Alerta de preço', { body: message });
+        }
+    } catch {
+        /* alguns celulares lançam erro em new Notification */
+    }
+}
+
+let checking = false;
+let watcherTimer = null;
+
+export async function checkAlertsNow() {
+    if (checking) return 0;
+    checking = true;
+    try {
+        await ensureAuthReady();
+        const fired = await runCheck({
+            alerts: state.alerts,
+            getPrice: fetchSpotPrice,
+            binanceSymbol: (id) => CONFIG.cryptos.find((c) => c.id === id)?.binanceSymbol,
+            claim: claimTrigger,
+            notify: notifyTriggered
+        });
+        if (fired) await refreshAlerts();
+        return fired;
+    } catch (error) {
+        console.warn('Checagem de alertas falhou:', error);
+        return 0;
+    } finally {
+        checking = false;
+    }
+}
+
+export function startAlertWatcher() {
+    if (watcherTimer) return;
+    watcherTimer = setInterval(checkAlertsNow, CHECK_INTERVAL_MS);
+    checkAlertsNow();
 }
 
 export function wireAlertsUI() {
@@ -257,15 +385,17 @@ export function wireAlertsUI() {
     if (createBtn) createBtn.addEventListener('click', async () => {
         await ensureAuthReady();
         if (!isLoggedIn()) {
-            showNotification('Você não está logado: alertas serão salvos localmente.', 'info');
+            showNotification('Sem login, só é possível criar alertas para BTC, salvos neste navegador.', 'info');
         }
         openAlertModal();
     });
+    startAlertWatcher();
 
     if (closeBtn) closeBtn.addEventListener('click', () => closeAlertModal());
 
     if (form) form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (document.getElementById('alert-enabled')?.checked) requestNotifyPermission();
         await createAlertFromForm();
     });
 

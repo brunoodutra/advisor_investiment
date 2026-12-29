@@ -53,7 +53,7 @@ export const TOUR_STEPS = Object.freeze([
         id: 'alerts',
         since: 1,
         title: 'Alertas',
-        body: 'Cadastre alertas de preço e veja a lista aqui. A checagem automática com aviso ainda não está ativa: por enquanto o alerta fica só registrado, sem notificação.',
+        body: 'Defina um preço e avisamos quando ele for atingido, enquanto o painel estiver aberto.',
         targets: ['nav-alertas']
     },
     {

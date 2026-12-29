@@ -2,6 +2,9 @@ import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { showNotification } from './ui.js';
 import { tradeBotAuthHeaders } from './api.js';
+import { isLoggedIn, login } from './auth.js';
+import { createModal } from './modalA11y.js';
+import { chatErrorMessage, chatHttpError, isBlockingChatStatus } from './chatAccess.js';
 
 const STORAGE_KEYS = {
     sessionId: 'cdp_ai_chat_session_id_v1',
@@ -52,6 +55,7 @@ function clearStoredSessionState() {
 }
 
 async function resetChatSessionOnBackend() {
+    if (!isLoggedIn()) return;
     const sessionId = getOrCreateSessionId();
     try {
         const url = `${CONFIG.apis.chat.replace(/\/+$/, '')}/chat/reset`;
@@ -282,24 +286,49 @@ export function openAIChat() {
     openModal();
 }
 
+let chatModal = null;
+
+function getChatModal() {
+    if (chatModal) return chatModal;
+    const overlay = el('ai-chat-modal');
+    if (!overlay) return null;
+    chatModal = createModal({
+        overlay,
+        labelledBy: 'ai-chat-title',
+        display: 'flex',
+        initialFocus: () => {
+            const input = el('ai-chat-input');
+            return input && !input.disabled && isLoggedIn() ? input : el('ai-chat-gate-login') || el('close-ai-chat-btn');
+        },
+        onClose: () => setStatus('')
+    });
+    return chatModal;
+}
+
+/** Visitante vê o convite para entrar no lugar da conversa. */
+function applyAuthGate() {
+    const guest = !isLoggedIn();
+    const gate = el('ai-chat-gate');
+    if (gate) gate.style.display = guest ? 'flex' : 'none';
+    for (const id of ['ai-chat-context', 'ai-chat-banners', 'ai-chat-messages', 'ai-chat-form']) {
+        const node = el(id);
+        if (node) node.style.display = guest ? 'none' : '';
+    }
+    return guest;
+}
+
 function openModal() {
-    const modal = el('ai-chat-modal');
+    const modal = getChatModal();
     if (!modal) return;
-    modal.style.display = 'flex';
-    modal.classList.remove('hidden');
+    applyAuthGate();
     renderMessages();
     renderSessionBanners();
     scrollMessagesToBottom();
-    const input = el('ai-chat-input');
-    if (input && !input.disabled) input.focus();
+    modal.open();
 }
 
 function closeModal() {
-    const modal = el('ai-chat-modal');
-    if (!modal) return;
-    modal.style.display = 'none';
-    modal.classList.add('hidden');
-    setStatus('');
+    getChatModal()?.close();
 }
 
 function scrollMessagesToBottom() {
@@ -557,7 +586,7 @@ async function callChatApi({ messages, hints, context, highlights }) {
 
     if (!response.ok) {
         const text = await response.text().catch(() => '');
-        throw new Error(`HTTP ${response.status}${text ? `: ${text}` : ''}`);
+        throw chatHttpError(response.status, text);
     }
 
     const data = await response.json().catch(() => null);
@@ -583,7 +612,7 @@ async function callChatStreamApi({ messages, hints, context, highlights, onEvent
 
     if (!response.ok) {
         const text = await response.text().catch(() => '');
-        throw new Error(`HTTP ${response.status}${text ? `: ${text}` : ''}`);
+        throw chatHttpError(response.status, text);
     }
     if (!response.body) {
         throw new Error('Stream sem body');
@@ -637,6 +666,7 @@ function extractAssistantText(apiResponse) {
 }
 
 async function handleSend() {
+    if (applyAuthGate()) return;
     const sessionState = getStoredSessionState();
     const alreadyLocked = Boolean(sessionState.blocked || sessionState.missionCompleted);
     if (alreadyLocked) {
@@ -702,6 +732,8 @@ async function handleSend() {
                 }
             });
         } catch (streamError) {
+            // 401/503 valem para qualquer rota do chat: repetir no POST só duplicaria o erro.
+            if (isBlockingChatStatus(streamError?.status)) throw streamError;
             console.warn('Chat stream falhou; fallback POST /chat', streamError);
             setStatus('Consultando IA…');
             apiResponse = await callChatApi({ messages, hints, context, highlights });
@@ -746,8 +778,9 @@ async function handleSend() {
     } catch (error) {
         hasError = true;
         console.error('AI chat error:', error);
-        showNotification('Falha ao consultar IA. Verifique o endpoint de chat e CORS.', 'error');
-        addMessage('assistant', 'Erro ao consultar IA. Confira o endpoint de chat configurado.');
+        const friendly = chatErrorMessage(error);
+        showNotification(friendly, 'error');
+        addMessage('assistant', friendly);
         setStatus('');
     } finally {
         writeStoredSessionState({
@@ -777,7 +810,8 @@ export function initAIChat() {
     el('ai-chat-clear-btn')?.addEventListener('click', clearMessages);
 
     el('ai-chat-modal')?.addEventListener('click', (e) => {
-        if (e.target === el('ai-chat-modal')) closeModal();
+        const overlay = el('ai-chat-modal');
+        if (e.target === overlay || e.target === overlay.firstElementChild) closeModal();
     });
 
     el('ai-chat-form')?.addEventListener('submit', async (e) => {
@@ -785,8 +819,13 @@ export function initAIChat() {
         await handleSend();
     });
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeModal();
+    el('ai-chat-gate-login')?.addEventListener('click', () => login());
+    el('ai-chat-gate-signup')?.addEventListener('click', () => login('signup'));
+    window.addEventListener('auth:changed', () => {
+        if (getChatModal()?.isOpen()) {
+            applyAuthGate();
+            renderMessages();
+        }
     });
 
     renderMessages();

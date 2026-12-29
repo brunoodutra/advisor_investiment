@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as m from '../model.js';
 import * as f from '../format.js';
+import { levelHtml } from '../views.js';
 
 const t = (pnl, extra = {}) => m.normalizeTrade({ symbol: 'BTCUSDT', side: 'buy', realized_pnl_usd: pnl, entry_price: 100, quantity: 1, closed_at: '2026-01-02T10:00:00Z', ...extra });
 
@@ -91,5 +92,23 @@ describe('bot contra o mercado', () => {
     it('sem histórico ou sem tetos não há comparação', () => {
         expect(m.benchmarkSeries({ trades: [], caps, now: base })).toBeNull();
         expect(m.benchmarkSeries({ trades, caps: {}, now: base })).toBeNull();
+    });
+});
+
+describe('stop confirmado na corretora (U3)', () => {
+    const pos = (extra = {}) => m.openPositions({ active_positions: [{ symbol: 'BTCUSDT', side: 'buy', entry_price: 100, stop_loss: 98, take_profit: 105, ...extra }] })[0];
+    it('só protected === true confirma o stop', () => {
+        expect(pos({ protected: true }).protected).toBe(true);
+        expect(pos({ protected: false }).protected).toBe(false);
+        expect(pos().protected).toBe(false);
+        expect(pos({ protected: 'true' }).protected).toBe(false);
+    });
+    it('sem confirmação, stop e alvo viram "planejado"', () => {
+        expect(f.plannedLevel(98, false).planned).toBe(true);
+        expect(f.plannedLevel(98, true).planned).toBe(false);
+        expect(f.plannedLevel(0, false).planned).toBe(false);
+        expect(levelHtml(98, false)).toContain('Planejado — não confirmado na corretora');
+        expect(levelHtml(98, true)).not.toContain('Planejado');
+        expect(f.PLANNED_NOTE).toBe('Planejado — não confirmado na corretora');
     });
 });

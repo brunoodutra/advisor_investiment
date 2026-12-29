@@ -347,8 +347,8 @@ export function createTradeBot(root, { api, isActive = () => true, intervalMs = 
                 ['Resultado', v.pnlHtml(p.pnl, p.pct)],
                 ['Entrada', f.price(p.entry)],
                 ['Agora', p.current === null ? '—' : f.price(p.current)],
-                ['Stop', f.price(p.stop)],
-                ['Alvo', f.price(p.target)],
+                [p.protected ? 'Stop' : 'Stop (planejado)', v.levelHtml(p.stop, p.protected)],
+                [p.protected ? 'Alvo' : 'Alvo (planejado)', v.levelHtml(p.target, p.protected)],
                 ['Quantidade', esc(p.qty)],
                 ['Investido', f.money(p.margin)],
                 ['Aberta em', f.dateTime(p.openedAt)]

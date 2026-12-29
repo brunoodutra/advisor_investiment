@@ -174,7 +174,7 @@ async function navigateTo(id) {
         case 'alerts':
             showPage('alerts');
             if (!state.auth?.user) {
-                showNotification('Você não está logado: alertas serão salvos localmente.', 'info');
+                showNotification('Sem login, só é possível criar alertas para BTC, salvos neste navegador.', 'info');
                 await refreshAlerts();
             }
             return undefined;

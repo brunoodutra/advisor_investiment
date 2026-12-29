@@ -76,3 +76,10 @@ export function eventMeta(type) {
     const level = /ERROR|FAIL|REJECT/.test(key) ? 'error' : /WARN|EMERGENCY/.test(key) ? 'warn' : 'info';
     return { label: key ? key.replace(/_/g, ' ').toLowerCase() : 'Evento', level };
 }
+
+export const PLANNED_NOTE = 'Planejado — não confirmado na corretora';
+
+/** Stop/alvo de uma posição aberta: sem `protected === true`, o valor é só o plano do bot. */
+export function plannedLevel(value, isProtected) {
+    return { text: price(value), planned: !isProtected && num(value) > 0 };
+}

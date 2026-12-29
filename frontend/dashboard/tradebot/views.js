@@ -125,13 +125,19 @@ export function positions(list, { botRunning, sort, now = Date.now() }) {
         <td class="n" data-label="Resultado">${pnlHtml(p.pnl, p.pct)}</td>
         <td class="n" data-label="Entrada">${f.price(p.entry)}</td>
         <td class="n" data-label="Agora">${p.current === null ? '—' : f.price(p.current)}</td>
-        <td class="n" data-label="Stop">${f.price(p.stop)}</td>
-        <td class="n" data-label="Alvo">${f.price(p.target)}</td>
+        <td class="n" data-label="Stop">${levelHtml(p.stop, p.protected)}</td>
+        <td class="n" data-label="Alvo">${levelHtml(p.target, p.protected)}</td>
         <td class="n" data-label="Aberta há">${p.openedAt ? f.duration(now - p.openedAt) : '—'}</td>
         <td class="n"><button type="button" class="tbx-btn tbx-btn--small tbx-btn--danger-ghost" data-close="${esc(p.symbol)}" data-key="close-${esc(p.id)}" aria-label="Fechar posição de ${esc(f.symbolName(p.symbol))}">Fechar</button></td>
       </tr>`
           )
           .join('')}</tbody></table></div>`;
+}
+
+/** Valor de stop/alvo; sem confirmação da corretora, avisa que é só o plano do bot. */
+export function levelHtml(value, isProtected) {
+    const lv = f.plannedLevel(value, isProtected);
+    return lv.planned ? `${lv.text}<small class="tbx-planned">${f.PLANNED_NOTE}</small>` : lv.text;
 }
 
 export function recent(trades) {

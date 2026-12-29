@@ -9,6 +9,7 @@ import { state } from './state.js';
 import { fetchData } from './api.js';
 import { showPage } from './ui.js';
 import { formatLargeNumber, formatCurrency } from './utils.js';
+import { INDICATOR_WEIGHTS, combineIndicators, calculateRSI, getRiskLevel, coverageLabel } from './marketExitScore.js';
 
 function unavailableIndicator(description = 'Dados indisponíveis') {
     return { value: null, score: null, trend: 'unknown', description };
@@ -50,17 +51,21 @@ const MARKET_EXIT_SCORE_CACHE_MS = 60000;
 let _calculateCallCount = 0;
 let _realExecutionCount = 0;
 
-// Configuração dos indicadores e seus pesos
+// Nomes dos indicadores; os pesos vêm de INDICATOR_WEIGHTS (os mesmos usados no cálculo).
 const INDICATORS_CONFIG = {
-    bitcoinDominance: { weight: 0.15, name: 'Bitcoin Dominance' },
-    mvrvZScore: { weight: 0.20, name: 'MVRV Z-Score' },
-    fearGreed: { weight: 0.10, name: 'Fear & Greed Index' },
-    piCycle: { weight: 0.15, name: 'Pi Cycle Top Indicator' },
-    puellMultiple: { weight: 0.10, name: 'Puell Multiple' },
-    nupl: { weight: 0.10, name: 'NUPL - Net Unrealized P&L' },
-    rsi22: { weight: 0.10, name: 'RSI 22-Day' },
-    rainbowChart: { weight: 0.10, name: 'Rainbow Chart' }
+    bitcoinDominance: { weight: INDICATOR_WEIGHTS.bitcoinDominance, name: 'Bitcoin Dominance' },
+    mvrvZScore: { weight: INDICATOR_WEIGHTS.mvrvZScore, name: 'MVRV Z-Score (aprox. por preço)' },
+    fearGreed: { weight: INDICATOR_WEIGHTS.fearGreed, name: 'Fear & Greed Index' },
+    piCycle: { weight: INDICATOR_WEIGHTS.piCycle, name: 'Pi Cycle Top Indicator' },
+    puellMultiple: { weight: INDICATOR_WEIGHTS.puellMultiple, name: 'Puell Multiple (aprox. por preço)' },
+    nupl: { weight: INDICATOR_WEIGHTS.nupl, name: 'NUPL (aprox. por preço)' },
+    rsi22: { weight: INDICATOR_WEIGHTS.rsi22, name: 'RSI 22-Day' },
+    rainbowChart: { weight: INDICATOR_WEIGHTS.rainbowChart, name: 'Rainbow Chart' }
 };
+
+function weightLabel(key) {
+    return `${Math.round((INDICATOR_WEIGHTS[key] || 0) * 100)}%`;
+}
 
 /**
  * Calcula o score do Market Exit baseado nos indicadores
@@ -82,105 +87,8 @@ export async function calculateMarketExitScore() {
             console.log('Calculando Market Exit Score...');
             const indicators = await fetchAllIndicators();
         
-        // Calcula score ponderado baseado nos indicadores reais
-        let totalScore = 0;
-        let totalWeight = 0;
-        let validIndicators = 0;
-        
-        // Pesos ajustados para melhor precisão
-        const weights = {
-            bitcoinDominance: 0.12,    // Reduzido - menos confiável sozinho
-            mvrvZScore: 0.25,          // Aumentado - indicador muito confiável
-            fearGreed: 0.08,           // Reduzido - mais volátil
-            piCycle: 0.20,             // Aumentado - historicamente preciso
-            puellMultiple: 0.12,       // Mantido - bom indicador
-            nupl: 0.10,                // Mantido - útil mas aproximado
-            rsi22: 0.08,               // Reduzido - mais para timing
-            rainbowChart: 0.05         // Reduzido - mais subjetivo
-        };
-        
-        for (const [key, indicator] of Object.entries(indicators)) {
-            if (indicator && indicator.score !== null && indicator.score !== undefined) {
-                const weight = weights[key] || 0.1;
-                totalScore += indicator.score * weight;
-                totalWeight += weight;
-                validIndicators++;
-            }
-        }
-        
-        // Normaliza o score se nem todos os indicadores estão disponíveis
-        const finalScore = totalWeight > 0 ? Math.round(totalScore / totalWeight) : 50;
-        
-        // Determina nível de risco com base no score final
-        const riskLevel = getRiskLevel(finalScore);
-        
-        // Adiciona lógica de confirmação para scores extremos
-        let adjustedScore = finalScore;
-        
-        // Se score muito alto (>80), verifica se múltiplos indicadores confirmam
-        if (finalScore > 80) {
-            const highRiskIndicators = Object.values(indicators).filter(ind => 
-                ind && ind.score > 75
-            ).length;
-            
-            if (highRiskIndicators < 3) {
-                adjustedScore = Math.max(70, finalScore - 10); // Reduz se poucos confirmam
-            }
-        }
-        
-        // Se score muito baixo (<30), verifica se múltiplos indicadores confirmam
-        if (finalScore < 30) {
-            const lowRiskIndicators = Object.values(indicators).filter(ind => 
-                ind && ind.score < 35
-            ).length;
-            
-            if (lowRiskIndicators < 3) {
-                adjustedScore = Math.min(40, finalScore + 10); // Aumenta se poucos confirmam
-            }
-        }
-        
-        // Calcula tendência baseada em indicadores com trend
-        const trendIndicators = Object.values(indicators).filter(ind => 
-            ind && ind.trend && ind.trend !== 'unknown'
-        );
-        
-        let trend = 'neutral';
-        if (trendIndicators.length > 0) {
-            const upTrends = trendIndicators.filter(ind => ind.trend === 'up').length;
-            const downTrends = trendIndicators.filter(ind => ind.trend === 'down').length;
-            
-            if (upTrends > downTrends * 1.5) trend = 'up';
-            else if (downTrends > upTrends * 1.5) trend = 'down';
-        }
-        
-        // Gera leitura de ciclo — contexto de risco, não ordem por ativo
-        let recommendation;
-        if (adjustedScore >= 85) {
-            recommendation = 'Leitura de ciclo: venda forte';
-        } else if (adjustedScore >= 70) {
-            recommendation = 'Leitura de ciclo: venda';
-        } else if (adjustedScore >= 55) {
-            recommendation = 'Leitura de ciclo: cautela';
-        } else if (adjustedScore >= 40) {
-            recommendation = 'Leitura de ciclo: neutro';
-        } else if (adjustedScore >= 25) {
-            recommendation = 'Leitura de ciclo: acumulação';
-        } else {
-            recommendation = 'Leitura de ciclo: compra forte';
-        }
-        
-            console.log(`Market Exit Score calculado: ${adjustedScore} (${validIndicators}/${Object.keys(indicators).length} indicadores válidos)`);
-
-            const result = {
-                score: adjustedScore,
-                riskLevel: getRiskLevel(adjustedScore),
-                trend: trend,
-                recommendation: recommendation,
-                indicators: indicators,
-                validIndicators: validIndicators,
-                totalIndicators: Object.keys(indicators).length,
-                timestamp: new Date().toISOString()
-            };
+            const result = combineIndicators(indicators);
+            console.log(`Market Exit Score: ${result.score ?? 'indisponível'} (${result.validIndicators}/${result.totalIndicators} indicadores, ${result.validWeight}% do peso)`);
             _marketExitScoreCached = { value: result, timestamp: Date.now() };
             return result;
 
@@ -188,14 +96,7 @@ export async function calculateMarketExitScore() {
             console.error('Erro ao calcular Market Exit Score:', error);
 
             const fallback = {
-                score: 50,
-                riskLevel: getRiskLevel(50),
-                trend: 'neutral',
-                recommendation: 'Leitura de ciclo indisponível',
-                indicators: {},
-                validIndicators: 0,
-                totalIndicators: 8,
-                timestamp: new Date().toISOString(),
+                ...combineIndicators({}),
                 error: true
             };
             _marketExitScoreCached = { value: fallback, timestamp: Date.now() };
@@ -457,9 +358,7 @@ async function fetchPuellMultiple() {
         const prices = data.prices.map(p => p[1]);
         const currentPrice = prices[prices.length - 1];
         
-        // Estima receita diária dos miners (aproximação usando preço * hash rate estimado)
-        // Hash rate aproximado baseado na dificuldade e preço
-        const estimatedHashRate = Math.pow(currentPrice / 10000, 0.5) * 100; // Aproximação
+        // Aproximação por preço: receita diária ≈ preço × ~900 BTC/dia (sem dados on-chain)
         const dailyRevenue = currentPrice * 900; // ~900 BTC minerados por dia
         
         // Calcula média móvel de 365 dias da receita
@@ -568,12 +467,13 @@ async function fetchRSI22() {
         );
 
         if (data && data.length >= 22) {
-            // Calcula RSI simples de 14 períodos nos últimos 22 dias
+            // RSI de 14 períodos sobre as variações mais recentes
             const closes = data.map(candle => parseFloat(candle[4]));
             const rsi = calculateRSI(closes, 14);
+            if (rsi === null) return unavailableIndicator();
             
             let score;
-            if (rsi >= 80) score = 90; // Sobrevendido = alto risco
+            if (rsi >= 80) score = 90; // Sobrecomprado = alto risco
             else if (rsi >= 70) score = 75;
             else if (rsi >= 60) score = 55;
             else if (rsi >= 40) score = 35;
@@ -687,41 +587,6 @@ async function fetchRainbowChart() {
 }
 
 /**
- * Calcula RSI (Relative Strength Index)
- */
-function calculateRSI(prices, period = 14) {
-    if (prices.length < period + 1) return 50; // RSI neutro se dados insuficientes
-
-    let gains = 0;
-    let losses = 0;
-
-    // Calcula mudanças iniciais
-    for (let i = 1; i <= period; i++) {
-        const change = prices[i] - prices[i - 1];
-        if (change > 0) gains += change;
-        else losses -= change;
-    }
-
-    let avgGain = gains / period;
-    let avgLoss = losses / period;
-
-    // Calcula RSI para o último período
-    const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
-    const rsi = 100 - (100 / (1 + rs));
-
-    return Math.round(rsi * 10) / 10; // Arredonda para 1 casa decimal
-}
-
-/**
- * Determina nível de risco baseado no score
- */
-function getRiskLevel(score) {
-    if (score <= 33) return { level: 'low', color: 'green', text: 'Baixo Risco', emoji: '🟢' };
-    if (score <= 66) return { level: 'moderate', color: 'yellow', text: 'Risco Moderado', emoji: '🟡' };
-    return { level: 'high', color: 'red', text: 'Alto Risco', emoji: '🔴' };
-}
-
-/**
  * Renderiza o card de Market Exit no dashboard.
  * SOMENTE RENDERIZA DADOS. NÃO DISPARA REQUESTS.
  * Se não houver dados prontos em state.marketExitData, mostra skeleton/loading.
@@ -751,6 +616,23 @@ export function renderMarketExitCard(container) {
                             <div class="bg-gray-500 h-3 rounded-full animate-pulse" style="width: 0%"></div>
                         </div>
                         <p class="market-exit-context">Contexto de mercado, não ordem por ativo.</p>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        if (marketExitData.score === null || marketExitData.score === undefined) {
+            container.innerHTML = `
+                <div class="crypto-card market-exit-card bg-gray-800/50 border-gray-600/30 border-2 cursor-pointer" id="market-exit-card" onclick="showMarketExitPage()">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-bold text-white">Market Exit</h3>
+                        <span class="text-sm" style="color:#8b949e;">ciclo</span>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-xl font-bold text-gray-400 mb-2 market-exit-score">--/100</div>
+                        <div class="text-sm mb-4 market-exit-status" style="color:#8b949e;">Indisponível</div>
+                        <p class="market-exit-context">Dados insuficientes (${marketExitData.validIndicators ?? 0} de ${marketExitData.totalIndicators ?? 8} indicadores). Sem score para não induzir a erro.</p>
                     </div>
                 </div>
             `;
@@ -818,7 +700,7 @@ export function renderMarketExitCard(container) {
                 <p class="market-exit-context">Risco de ciclo — não é ordem por ativo.</p>
                 
                 <div class="flex justify-between items-center text-xs text-gray-400">
-                    <span>Indicadores: ${marketExitData.validIndicators}/${marketExitData.totalIndicators}</span>
+                    <span>${coverageLabel(marketExitData) || `Indicadores: ${marketExitData.validIndicators}/${marketExitData.totalIndicators}`}</span>
                     <span class="text-xs">
                         ${new Date(marketExitData.lastUpdate || marketExitData.timestamp).toLocaleTimeString('pt-BR', {
                             hour: '2-digit',
@@ -826,13 +708,6 @@ export function renderMarketExitCard(container) {
                         })}
                     </span>
                 </div>
-                
-                ${marketExitData.error ? `
-                    <div class="mt-2 text-xs text-red-400 text-center">
-                        <i class="fas fa-exclamation-triangle mr-1"></i>
-                        Erro ao carregar dados
-                    </div>
-                ` : ''}
                 
                 <div class="mt-3 text-xs text-center" style="color:#8b949e;">
                     Ver detalhe do ciclo
@@ -879,6 +754,13 @@ export async function showMarketExitPage() {
     // Busca dados atualizados
     const marketExitData = await calculateMarketExitScore();
     
+    const unavailable = marketExitData.score === null || marketExitData.score === undefined;
+    const risk = marketExitData.riskLevel;
+    const scoreColor = unavailable ? 'text-gray-400' : risk.color === 'green' ? 'text-green-400' : risk.color === 'yellow' ? 'text-yellow-400' : 'text-red-400';
+    const barColor = unavailable ? 'bg-gray-500' : risk.color === 'green' ? 'bg-green-400' : risk.color === 'yellow' ? 'bg-yellow-400' : 'bg-red-400';
+    const barWidth = unavailable ? 0 : Math.min(marketExitData.score, 100);
+    const partialText = coverageLabel(marketExitData);
+
     // Renderiza conteúdo
     marketExitPage.innerHTML = `
         <div class="container mx-auto px-4 py-8">
@@ -896,20 +778,21 @@ export async function showMarketExitPage() {
             <div class="crypto-card p-6 mb-8">
                 <div class="text-center mb-6">
                     <h2 class="text-2xl font-bold mb-2">Score de Risco do Mercado</h2>
-                    <div class="text-6xl font-bold mb-2 ${marketExitData.riskLevel.color === 'green' ? 'text-green-400' : marketExitData.riskLevel.color === 'yellow' ? 'text-yellow-400' : 'text-red-400'}">
-                        ${Math.min(marketExitData.score, 100)}/100
+                    <div class="text-6xl font-bold mb-2 ${scoreColor}">
+                        ${unavailable ? '--/100' : `${barWidth}/100`}
                     </div>
-                    <div class="text-xl mb-4">${marketExitData.riskLevel.emoji} ${marketExitData.riskLevel.text}</div>
+                    <div class="text-xl mb-4">${unavailable ? 'Indisponível' : `${risk.emoji} ${risk.text}`}</div>
                     <div class="w-full max-w-md mx-auto bg-gray-700 rounded-full h-4">
-                        <div class="${marketExitData.riskLevel.color === 'green' ? 'bg-green-400' : marketExitData.riskLevel.color === 'yellow' ? 'bg-yellow-400' : 'bg-red-400'} h-4 rounded-full transition-all duration-1000" 
-                             style="width: ${Math.min(marketExitData.score, 100)}%"></div>
+                        <div class="${barColor} h-4 rounded-full transition-all duration-1000" style="width: ${barWidth}%"></div>
                     </div>
+                    ${partialText ? `<p class="text-sm text-yellow-400 mt-3">${partialText}</p>` : ''}
+                    ${unavailable ? `<p class="text-sm text-gray-400 mt-3">Dados insuficientes (${marketExitData.validIndicators} de ${marketExitData.totalIndicators} indicadores; é preciso ao menos 60% do peso). Sem número para não induzir a erro.</p>` : ''}
                 </div>
                 
                 <div class="text-center text-gray-400">
                     <p>Última atualização: ${new Date(marketExitData.timestamp).toLocaleString('pt-BR')}</p>
                     <p class="text-sm mt-2">
-                        ${marketExitData.recommendation}. Risco de ciclo — não é ordem por ativo.
+                        ${unavailable ? 'Leitura de ciclo indisponível' : marketExitData.recommendation}. Risco de ciclo — não é ordem por ativo.
                     </p>
                 </div>
             </div>
@@ -921,7 +804,7 @@ export async function showMarketExitPage() {
             
             <!-- Detalhes dos Indicadores -->
             <div class="crypto-card p-6">
-                <h3 class="text-xl font-bold mb-4">📊 Detalhamento dos 8 Indicadores Técnicos</h3>
+                <h3 class="text-xl font-bold mb-4">📊 Detalhamento dos 8 Indicadores</h3>
                 <div class="space-y-4">
                     ${renderIndicatorDetails(marketExitData.indicators)}
                 </div>
@@ -932,7 +815,8 @@ export async function showMarketExitPage() {
                 <h3 class="text-lg font-bold mb-3">ℹ️ Sobre este indicador</h3>
                 <div class="text-sm text-gray-400 space-y-2">
                     <p>• O Market Exit combina 8 métricas para avaliar o risco de ciclo do mercado.</p>
-                    <p>• Cada indicador tem um peso específico baseado em sua eficácia histórica.</p>
+                    <p>• Cada indicador tem um peso fixo na média (os pesos exibidos são os usados no cálculo). Sem dados de indicadores que somem ao menos 60% do peso, o score fica indisponível.</p>
+                    <p>• MVRV, Puell e NUPL são aproximações calculadas só com o preço do Bitcoin, não usam dados on-chain.</p>
                     <p>• 0–33: risco de ciclo baixo. 34–66: moderado. 67–100: alto.</p>
                     <p>• Isto é contexto de mercado, não ordem por ativo. Informativo — você decide.</p>
                 </div>
@@ -956,7 +840,7 @@ function renderIndicatorCards(indicators) {
         },
         {
             name: 'MVRV Z-Score',
-            source: 'Cálculo baseado em dados on-chain',
+            source: 'Aproximação por preço (CoinGecko)',
             link: 'https://www.lookintobitcoin.com/charts/mvrv-z-score/'
         },
         {
@@ -971,12 +855,12 @@ function renderIndicatorCards(indicators) {
         },
         {
             name: 'Puell Multiple',
-            source: 'Cálculo baseado em dados on-chain',
+            source: 'Aproximação por preço (CoinGecko)',
             link: 'https://www.lookintobitcoin.com/charts/puell-multiple/'
         },
         {
             name: 'NUPL - Net Unrealized P&L',
-            source: 'Cálculo baseado em dados on-chain',
+            source: 'Aproximação por preço (CoinGecko)',
             link: 'https://www.lookintobitcoin.com/charts/net-unrealized-profit-loss/'
         },
         {
@@ -1044,56 +928,48 @@ function renderIndicatorDetails(indicators) {
             name: 'Bitcoin Dominance',
             description: 'Dominância do Bitcoin no mercado total de criptomoedas. Quando muito baixa, indica possível topo de mercado (alt season).',
             source: 'CoinGecko API',
-            weight: '15%',
             link: 'https://www.coingecko.com/en/global-charts'
         },
         {
             name: 'MVRV Z-Score',
-            description: 'Relação entre valor de mercado e valor realizado. Valores altos indicam sobrevalorização extrema.',
-            source: 'Cálculo baseado em dados on-chain',
-            weight: '20%',
+            description: 'Relação entre valor de mercado e valor realizado. Valores altos indicam sobrevalorização extrema. Aproximação: usa o preço contra a média de 200 dias, não o valor realizado on-chain.',
+            source: 'Aproximação por preço (CoinGecko)',
             link: 'https://www.lookintobitcoin.com/charts/mvrv-z-score/'
         },
         {
             name: 'Fear & Greed Index',
             description: 'Índice de sentimento do mercado. Extrema ganância frequentemente precede correções.',
             source: 'Alternative.me API',
-            weight: '10%',
             link: 'https://alternative.me/crypto/fear-and-greed-index/'
         },
         {
             name: 'Pi Cycle Top Indicator',
             description: 'Cruzamento de médias móveis 111 e 350 dias. Sinais históricos de topo de mercado.',
             source: 'Cálculo de médias móveis',
-            weight: '15%',
             link: 'https://www.lookintobitcoin.com/charts/pi-cycle-top-indicator/'
         },
         {
             name: 'Puell Multiple',
-            description: 'Múltiplo da receita diária dos miners. Valores extremos indicam pontos de inflexão.',
-            source: 'Cálculo baseado em dados on-chain',
-            weight: '10%',
+            description: 'Múltiplo da receita diária dos miners. Valores extremos indicam pontos de inflexão. Aproximação: usa preço × emissão fixa, sem dados reais dos mineradores.',
+            source: 'Aproximação por preço (CoinGecko)',
             link: 'https://www.lookintobitcoin.com/charts/puell-multiple/'
         },
         {
             name: 'NUPL - Net Unrealized P&L',
-            description: 'Lucro/prejuízo não realizado da rede. Euphoria indica possível topo.',
-            source: 'Cálculo baseado em dados on-chain',
-            weight: '10%',
+            description: 'Lucro/prejuízo não realizado da rede. Euphoria indica possível topo. Aproximação por preço e médias móveis, não é o NUPL on-chain.',
+            source: 'Aproximação por preço (CoinGecko)',
             link: 'https://www.lookintobitcoin.com/charts/net-unrealized-profit-loss/'
         },
         {
             name: 'RSI 22-Day',
             description: 'Índice de força relativa de 22 dias do Bitcoin. Sobrevenda extrema em mercados em alta.',
             source: 'Binance API',
-            weight: '10%',
             link: 'https://www.binance.com/en/trade/BTC_USDT'
         },
         {
             name: 'Rainbow Chart',
             description: 'Posição nas bandas logarítmicas de preço do Bitcoin. Topo da banda = possível venda.',
             source: 'Modelo de Regressão Logarítmica',
-            weight: '10%',
             link: 'https://www.blockchaincenter.net/bitcoin-rainbow-chart/'
         }
     ];
@@ -1107,7 +983,7 @@ function renderIndicatorDetails(indicators) {
                 <div class="py-2 opacity-60" style="border-top: 1px solid #30363d;">
                     <div class="flex justify-between items-start mb-2">
                         <h4 class="font-semibold">${detail.name}</h4>
-                        <span class="text-xs bg-gray-700 px-2 py-1 rounded">${detail.weight}</span>
+                        <span class="text-xs bg-gray-700 px-2 py-1 rounded">${weightLabel(key)}</span>
                     </div>
                     <div class="text-sm text-gray-500 mb-1">Dados indisponíveis</div>
                     <div class="text-xs text-gray-600">Fonte: ${detail.source}</div>
@@ -1123,7 +999,7 @@ function renderIndicatorDetails(indicators) {
                         <span class="text-sm ${indicator.score <= 33 ? 'text-green-400' : indicator.score <= 66 ? 'text-yellow-400' : 'text-red-400'}">
                             ${indicator.score}/100
                         </span>
-                        <span class="text-xs bg-gray-700 px-2 py-1 rounded">${detail.weight}</span>
+                        <span class="text-xs bg-gray-700 px-2 py-1 rounded">${weightLabel(key)}</span>
                     </div>
                 </div>
                 <div class="text-sm text-gray-300 mb-1">${detail.description}</div>

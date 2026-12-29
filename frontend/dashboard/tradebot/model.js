@@ -168,6 +168,8 @@ export function openPositions(data) {
         leverage: num(p.leverage) || 1,
         stop: num(p.stop_loss),
         target: num(p.take_profit),
+        // Só `true` confirma o stop na corretora; ausente/false = apenas planejado pelo bot.
+        protected: p.protected === true,
         pnl: p.pnl_usd == null ? null : num(p.pnl_usd),
         pct: p.pnl_percent == null ? null : num(p.pnl_percent),
         openedAt: time(p.opened_at || p.timestamp)

@@ -4,6 +4,7 @@ import { fetchRecommendation, fetchTargetStop, fetchData, fetchCryptoData, fetch
 import { loadLightweightChart} from './chart.js';
 import { goToLogin } from './authRedirect.js';
 import { applyActiveNav } from './navItems.js';
+import { entryBlockHtml } from './signalEntry.js';
 import { safeHttpUrl, formatCurrency, formatLargeNumber, getIconUrls, setImageWithFallback } from './utils.js';
 
 function isCryptoLocked(cryptoId) {
@@ -603,6 +604,7 @@ export async function loadRecommendationForCard(crypto) {
             if (targetStop) {
                 content += `
                     <div class="target-stop-card ${kind === 'sell' ? 'sell' : ''} mt-2">
+                        <div class="mb-2 text-sm">${entryBlockHtml(recommendation, formatPriceUsd)}</div>
                         <div class="flex justify-between text-sm">
                             <div>
                                 <div class="font-medium">Alvo</div>
@@ -618,6 +620,8 @@ export async function loadRecommendationForCard(crypto) {
                         </div>
                     </div>
                 `;
+            } else {
+                content += `<div class="target-stop-card ${kind === 'sell' ? 'sell' : ''} mt-2 text-sm">${entryBlockHtml(recommendation, formatPriceUsd)}</div>`;
             }
         }
 
@@ -815,6 +819,7 @@ export async function loadCryptoRecommendation(cryptoId) {
             if (targetStop) {
                 content += `
                     <div class="target-stop-card ${kind === 'sell' ? 'sell' : ''}">
+                        <div class="mb-3">${entryBlockHtml(recommendation, formatPriceUsd, { large: true })}</div>
                         <div class="grid grid-cols-2 gap-4">
                             <div>
                                 <div class="text-sm opacity-75">Alvo</div>
@@ -830,6 +835,8 @@ export async function loadCryptoRecommendation(cryptoId) {
                         </div>
                     </div>
                 `;
+            } else {
+                content += `<div class="target-stop-card ${kind === 'sell' ? 'sell' : ''} mt-2 text-sm">${entryBlockHtml(recommendation, formatPriceUsd)}</div>`;
             }
         }
 
@@ -1002,25 +1009,27 @@ export function updateMarketExitCard(marketExitData) {
     
     // Update score
     const scoreElement = marketExitCard.querySelector('.market-exit-score');
+    const scoreMissing = marketExitData.score === null || marketExitData.score === undefined;
     if (scoreElement) {
-        scoreElement.textContent = marketExitData.score;
+        scoreElement.textContent = scoreMissing ? '--/100' : marketExitData.score;
     }
     
     // Update risk level and styling
     const statusElement = marketExitCard.querySelector('.market-exit-status');
     if (statusElement) {
-        statusElement.textContent = marketExitData.riskLevel;
-        
+        const risk = marketExitData.riskLevel;
+        statusElement.textContent = scoreMissing || !risk ? 'Indisponível' : (risk.text || String(risk));
+
         // Update colors based on risk level
         let colorClass = '';
-        switch (marketExitData.riskLevel) {
-            case 'Low Risk':
+        switch (scoreMissing || !risk ? '' : risk.level) {
+            case 'low':
                 colorClass = 'text-green-400';
                 break;
-            case 'Moderate Risk':
+            case 'moderate':
                 colorClass = 'text-yellow-400';
                 break;
-            case 'High Risk':
+            case 'high':
                 colorClass = 'text-red-400 high-risk-pulse';
                 break;
             default:
